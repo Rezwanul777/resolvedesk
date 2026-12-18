@@ -1,29 +1,29 @@
 # ResolveDesk Backend Startup Pack
 
-Dev-Force-এর Core backend শুরু করার জন্য TypeScript, Express, Zod ও PostgreSQL starter। Courier backend-এর `config`, `lib`, `middleware`, `modules` ও `utils` ফোল্ডার বিন্যাস অনুসরণ করা হয়েছে। ResolveDesk-এর জন্য আলাদা API, health checks ও Prisma setup দেওয়া আছে।
+A modular TypeScript, Express, Zod, and PostgreSQL starter for Dev-Force's ResolveDesk project. It includes API health checks, database-first startup, and Prisma 7 configuration for the Core backend.
 
-## VS Code-এ চালান
+## Getting started
 
-Node.js 24, npm ও Git রাখুন। লোকাল PostgreSQL চালাতে Docker Desktop অথবা Docker Compose ব্যবহার করুন।
-
-ZIP খুলে `resolvedesk-backend` ফোল্ডারটি VS Code-এ খুলুন। টিমের Git bundle পেলে আগে এভাবে ক্লোন করুন।
+Install Node.js 24, npm, and Git. Use Docker Compose if you want to run PostgreSQL locally.
 
 ```bash
-git clone resolvedesk-backend.bundle resolvedesk-backend
-cd resolvedesk-backend
+git clone --branch startup-backend https://github.com/Rezwanul777/resolvedesk.git
+cd resolvedesk/backend
 code .
 ```
 
-VS Code Terminal-এ প্যাকেজ বসান এবং পরিবেশ ফাইল তৈরি করুন।
+If you received the startup ZIP or Git bundle, open the extracted or cloned starter folder directly in VS Code.
+
+Install dependencies and create your local environment file.
 
 ```powershell
 npm ci
 Copy-Item .env.example .env
 ```
 
-macOS বা Linux-এ `Copy-Item`-এর জায়গায় `cp .env.example .env` চালান। নিজের `.env` তৈরি হয়ে থাকলে কপি করার ধাপ বাদ দিন।
+In Git Bash, macOS, or Linux, use `cp .env.example .env` instead of `Copy-Item`. Skip the copy if you already have a `.env` file.
 
-### নিজের কম্পিউটারে PostgreSQL
+### Option 1. Local PostgreSQL
 
 ```bash
 docker compose up -d --wait postgres
@@ -31,65 +31,67 @@ npm run db:check
 npm run dev
 ```
 
-Compose লোকাল পোর্ট `5432` ব্যবহার করে। পোর্টটি আগে থেকেই ব্যবহৃত হলে `compose.yaml`-এর host port এবং `.env`-এর port মিলিয়ে বদলান।
+Compose uses local port 5432. If that port is already in use, change the host port in `compose.yaml` and update `DATABASE_URL` in `.env` to match.
 
-### Hosted PostgreSQL
+### Option 2. Hosted PostgreSQL
 
-নিজের `.env`-এ Prisma Console-এর নতুন pooled URL পুরোটা এক লাইনে `DATABASE_URL`-এ বসান। Docker-এর PostgreSQL চালাতে হবে না। হোস্ট আলাদা direct connection দিলে পরে Prisma migration-এর জন্য `DIRECT_URL` সেট করুন। শেয়ার বা কমিটের জন্য `.env.example` ব্যবহার করুন।
+Set `DATABASE_URL` in your local `.env` to your provider's PostgreSQL connection URL. For Prisma Postgres, use the pooled URL for the API. Set `DIRECT_URL` if your provider gives you a separate direct URL for Prisma migrations. Keep private credentials in `.env` and commit only `.env.example`.
 
 ```bash
 npm run db:check
 npm run dev
 ```
 
-`npm run dev` প্রথমে PostgreSQL-এ `SELECT 1` চালায়। সফল হলেই API চালু হয়।
+The API starts after PostgreSQL responds to `SELECT 1`.
 
 ```text
 Connected to the database successfully.
 Server is running on port 5000.
 ```
 
-সংযোগ ব্যর্থ হলে টার্মিনালে URL প্রকাশ না করে error code দেখাবে, আর API চালু হবে না। পরিবর্তন করা `.env` পড়াতে সার্ভার আবার চালান। Courier বা অন্য অ্যাপ আগে থেকে 5000 পোর্টে চললে সেটি বন্ধ করুন, অথবা ResolveDesk-এর `.env`-এ `PORT=5001` দিন।
+On connection failure, startup stops and the terminal shows an error code without exposing the connection URL. Restart the server after changing `.env`. If another application uses port 5000, stop it or set `PORT=5001` in `.env`.
 
-### যাচাই করার URL
+### Service checks
 
-| Endpoint | কী দেখাবে |
+| Endpoint | Checks |
 | --- | --- |
-| [GET /](http://127.0.0.1:5000/) | API পরিচয় ও health route। |
-| [GET /api/v1/health](http://127.0.0.1:5000/api/v1/health) | একবার API চালু হলে 200। পরে PostgreSQL বিচ্ছিন্ন হলেও health 200 থাকবে। |
-| [GET /api/v1/ready](http://127.0.0.1:5000/api/v1/ready) | PostgreSQL-এ `SELECT 1` সফল হলে 200। URL না থাকলে বা সংযোগ ব্যর্থ হলে 503। |
+| [GET /](http://127.0.0.1:5000/) | API name and health route. |
+| [GET /api/v1/health](http://127.0.0.1:5000/api/v1/health) | Returns 200 while the API is running, even if the database disconnects after startup. |
+| [GET /api/v1/ready](http://127.0.0.1:5000/api/v1/ready) | Returns 200 when PostgreSQL responds and 503 when the connection check fails. |
 
-VS Code-এর **Run and Debug → ResolveDesk API** দিয়ে breakpoint ব্যবহার করতে পারবেন। Debugger ও `npm run dev` একসঙ্গে একই পোর্টে চালাবেন না।
+To debug with breakpoints, select **ResolveDesk API** under **Run and Debug** in VS Code. Stop `npm run dev` first if both use the same port.
 
-## কোথায় কী আছে
+## Project structure
 
-| Path | দায়িত্ব |
+| Path | Responsibility |
 | --- | --- |
-| `src/app.ts` | Express app, JSON limit, Helmet, frontend origin ও API mount। |
-| `src/server.ts` | HTTP server, startup ও graceful shutdown। |
-| `src/app/config/env.ts` | `.env` load ও Zod দিয়ে যাচাই। |
-| `src/app/lib/database.ts` | PostgreSQL pool, readiness probe ও pool shutdown। |
-| `src/app/lib/logger.ts` | JSON log। অনুরোধের body বা database URL লগ হয় না। |
-| `src/app/middleware/` | Request ID, Zod request validation, 404 ও একরকম error response। |
-| `src/app/utils/` | `AppError` ও `sendResponse`। |
-| `src/app/modules/health/` | `routes → controller → service` বিন্যাসের চালু উদাহরণ। |
-| `src/app/modules/index.ts` | নতুন module-এর router এখানে যুক্ত করবেন। |
-| `prisma/schema.prisma` ও `prisma.config.ts` | Prisma 7-এর প্রস্তুত generator, datasource ও config। |
+| `src/app.ts` | Express configuration, security middleware, frontend origin, and API routing. |
+| `src/server.ts` | Database-first startup, HTTP server, and graceful shutdown. |
+| `src/app/config/env.ts` | Loads `.env` and validates configuration with Zod. |
+| `src/app/lib/database.ts` | PostgreSQL connection pool, readiness check, and pool shutdown. |
+| `src/app/lib/logger.ts` | Structured logs. Request bodies and database URLs stay out of the logs. |
+| `src/app/middleware/` | Request IDs, Zod validation, 404 handling, and a consistent error response. |
+| `src/app/utils/` | Shared `AppError` and `sendResponse` helpers. |
+| `src/app/modules/health/` | Working example of the route, controller, and service pattern. |
+| `src/app/modules/index.ts` | Registers module routes. |
+| `prisma/schema.prisma` and `prisma.config.ts` | Prisma 7 generator, datasource, and CLI configuration. |
 
-নতুন module-এর জন্য `src/app/modules/<name>/`-এ route, validation, controller ও service ফাইল রাখুন। Route-এ `validateRequest` দিলে controller-এ যাচাই করা তথ্য `res.locals.input`-এ পাওয়া যাবে। সফল ফল `{ data: ... }`, ত্রুটি `{ error: { code, message, fields?, requestId } }` আকারে ফেরে। Express 5 rejected async handler-কে error middleware-এ পাঠায়।
+Place each new module's routes, validation, controller, and service in `src/app/modules/<name>/`. The `validateRequest` middleware exposes parsed input through `res.locals.input`. Successful responses use `{ data: ... }`. Errors use `{ error: { code, message, fields?, requestId } }`.
 
-## কোন প্যাকেজ কখন
+## Dependency plan
 
-| সময় | প্যাকেজ |
+| Phase | Packages |
 | --- | --- |
-| Starter-এ আছে | `express`, `zod`, `pg`, `dotenv`, `cors`, `helmet`, `@prisma/client`, `@prisma/adapter-pg`। ডেভেলপমেন্টে `prisma`, `typescript`, `tsx` ও TypeScript declaration packages। |
-| Core Auth শুরু হলে | নির্বাচিত authentication পদ্ধতি অনুযায়ী password hashing ও cookie/session প্যাকেজ যোগ করুন। |
-| প্রথম Supporting কাজ | ব্যাকএন্ডে `npm install socket.io` এবং ফ্রন্টএন্ডে `npm install socket.io-client`। Workspace ও ticket access যাচাই করার পর REST-এ সেভ হওয়া উত্তর live event হিসেবে পাঠাবেন। |
-| AI শুরু হলে | Provider ঠিক করে তার SDK যোগ করুন। Starter চালাতে Redis, worker, vector search বা AI provider credentials লাগে না। |
+| Starter | Express, Zod, node-postgres, dotenv, CORS, Helmet, Prisma Client, and the Prisma PostgreSQL adapter. Development tools include Prisma CLI, TypeScript, and tsx. |
+| Core authentication | Add password hashing and cookie or session packages when the team chooses its authentication approach. |
+| First Supporting feature | Add `socket.io` on the backend and `socket.io-client` on the frontend. Save replies through REST, then publish live updates to authorized ticket participants. |
+| AI | Add the provider SDK when selected. The starter runs without Redis, a background worker, vector search, or AI credentials. |
 
-## Prisma মডেল যোগ করার পর
+## After you add Prisma models
 
-এখন schema-তে কোনো business model বা migration নেই। Database startup check ও readiness সরাসরি `pg` ব্যবহার করে, তাই API চালাতে Prisma Client generate করতে হয় না। প্রথম model যোগ করলে নিজের development database-এ নিচের কমান্ড চালান।
+The starter schema contains no business models or migrations. Startup and readiness use node-postgres directly, so the API can run before Prisma Client is generated.
+
+After adding your first models, run these commands against your development database.
 
 ```bash
 npm run db:validate
@@ -97,9 +99,9 @@ npm run db:migrate -- --name init_core
 npm run db:generate
 ```
 
-এরপর `src/app/lib/prisma.ts`-তে `@prisma/adapter-pg` থেকে `PrismaPg` এবং `../../generated/prisma/client.js` থেকে generated `PrismaClient` ব্যবহার করে একবার client তৈরি করুন। Runtime adapter-এ `DATABASE_URL` দিন এবং server shutdown-এ client disconnect করুন। CLI config-এ `DIRECT_URL` থাকলে সেটি আগে ব্যবহার হবে। Existing team database-এ migration চালানোর আগে টিমের সঙ্গে পরিকল্পনা মিলিয়ে নিন।
+Then create one Prisma Client instance in `src/app/lib/prisma.ts`. Use `PrismaPg` from `@prisma/adapter-pg`, the generated client from `../../generated/prisma/client.js`, and `DATABASE_URL` for runtime queries. Disconnect the client on shutdown. The Prisma CLI prefers `DIRECT_URL` when configured. Coordinate with the team before running migrations against a shared database.
 
-## পরীক্ষা ও build
+## Checks and production build
 
 ```bash
 npm run typecheck
@@ -108,4 +110,4 @@ npm run build
 npm start
 ```
 
-**প্রথম PR-এর লক্ষ্য** হলো সদস্যপদ ও Workspace অনুমতি, তারপর টিকিট খোলা, দায়িত্ব দেওয়া, উত্তর ও সমাধানের flow। Data model, ticket/auth API এবং Socket.IO implementation এই startup pack-এর পরের ধাপ। Windows terminal-এ `npm` চালাতে OS-এর shell policy সমস্যা করলে একই কমান্ড `npm.cmd` দিয়েও চালাতে পারেন।
+Start Core development with workspace access and authentication, then implement ticket creation, assignment, replies, and resolution. Add Socket.IO live replies as the first Supporting feature once the Core workflow is working.
