@@ -23,6 +23,13 @@ Copy-Item .env.example .env
 
 In Git Bash, macOS, or Linux, use `cp .env.example .env` instead of `Copy-Item`. Skip the copy if you already have a `.env` file.
 
+Set `DATABASE_URL` before starting the API. Authentication also needs separate
+`JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values. Configure Redis and SMTP
+for email OTP flows, Google credentials for Google sign-in, and Cloudinary
+credentials for profile-image uploads. `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`,
+and `SUPER_ADMIN_PASSWORD` are only needed when running the admin seed; the
+seeded user's role is `ADMIN`.
+
 ### Option 1. Local PostgreSQL
 
 ```bash
@@ -67,8 +74,8 @@ To debug with breakpoints, select **ResolveDesk API** under **Run and Debug** in
 | --- | --- |
 | `src/app.ts` | Express configuration, security middleware, frontend origin, and API routing. |
 | `src/server.ts` | Database-first startup, HTTP server, and graceful shutdown. |
-| `src/app/config/env.ts` | Loads `.env` and validates configuration with Zod. |
-| `src/app/lib/database.ts` | PostgreSQL connection pool, readiness check, and pool shutdown. |
+| `src/app/config/` | Loads `.env` and validates server configuration; exposes feature settings. |
+| `src/app/lib/` | PostgreSQL readiness, Prisma, Redis, SMTP, Google OAuth, and Cloudinary clients. |
 | `src/app/lib/logger.ts` | Structured logs. Request bodies and database URLs stay out of the logs. |
 | `src/app/middleware/` | Request IDs, Zod validation, 404 handling, and a consistent error response. |
 | `src/app/utils/` | Shared `AppError` and `sendResponse` helpers. |
@@ -82,16 +89,17 @@ Place each new module's routes, validation, controller, and service in `src/app/
 
 | Phase | Packages |
 | --- | --- |
-| Starter | Express, Zod, node-postgres, dotenv, CORS, Helmet, Prisma Client, and the Prisma PostgreSQL adapter. Development tools include Prisma CLI, TypeScript, and tsx. |
-| Core authentication | Add password hashing and cookie or session packages when the team chooses its authentication approach. |
+| Core | Express, Zod, node-postgres, Prisma, bcrypt, JWT, Redis, SMTP, Google OAuth, Cloudinary, CORS, Helmet, and cookie parsing. Development tools include Prisma CLI, TypeScript, and tsx. |
 | First Supporting feature | Add `socket.io` on the backend and `socket.io-client` on the frontend. Save replies through REST, then publish live updates to authorized ticket participants. |
 | AI | Add the provider SDK when selected. The starter runs without Redis, a background worker, vector search, or AI credentials. |
 
 ## After you add Prisma models
 
-The starter schema contains no business models or migrations. Startup and readiness use node-postgres directly, so the API can run before Prisma Client is generated.
+The Prisma schema is split across `prisma/` and currently defines users and
+admin audit logs. Apply it to your development database before using the
+authentication and admin endpoints.
 
-After adding your first models, run these commands against your development database.
+Run these commands against your development database.
 
 ```bash
 npm run db:validate
@@ -99,7 +107,10 @@ npm run db:migrate -- --name init_core
 npm run db:generate
 ```
 
-Then create one Prisma Client instance in `src/app/lib/prisma.ts`. Use `PrismaPg` from `@prisma/adapter-pg`, the generated client from `../../generated/prisma/client.js`, and `DATABASE_URL` for runtime queries. Disconnect the client on shutdown. The Prisma CLI prefers `DIRECT_URL` when configured. Coordinate with the team before running migrations against a shared database.
+The app's Prisma Client is configured in `src/app/lib/prisma.ts` and uses
+`DATABASE_URL` for runtime queries. The Prisma CLI prefers `DIRECT_URL` when
+configured. Coordinate with the team before running migrations against a
+shared database.
 
 ## Checks and production build
 

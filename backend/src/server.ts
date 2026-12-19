@@ -3,7 +3,10 @@ import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { loadEnv } from "./app/config/env.js";
 import { createDatabase, DatabaseConnectionError } from "./app/lib/database.js";
+import { closeRedis, connectRedis } from "./app/lib/redis.js";
+import { prisma } from "./app/lib/prisma.js";
 import { logger } from "./app/lib/logger.js";
+import { seedAdmin } from "./app/utils/seed.js";
 
 async function main(): Promise<void> {
   const config = loadEnv();
@@ -25,7 +28,7 @@ async function main(): Promise<void> {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
-      await database.close();
+      await Promise.all([database.close(), prisma.$disconnect(), closeRedis()]);
       clearTimeout(deadline);
       logger.info("shutdown_complete");
     } catch {
@@ -36,12 +39,25 @@ async function main(): Promise<void> {
 
   try {
     await database.connect();
-    console.log("Connected to the database successfully.");
+    console.log("Database Connect Successfully");
+
+    const adminSeed = await seedAdmin();
+    if (adminSeed.created) {
+      console.log("Admin Create Successfully");
+      console.log("Admin Details:");
+      console.log(JSON.stringify(adminSeed.admin, null, 2));
+    } else {
+      console.log("Admin Already Created");
+    }
+
+    await connectRedis();
+    console.log("Redis Connect Successfully");
 
     await once(server.listen(config.PORT, config.HOST), "listening");
     console.log(`Server is running on port ${config.PORT}.`);
   } catch (error) {
     await database.close();
+    await Promise.all([prisma.$disconnect(), closeRedis()]);
     throw error;
   }
 

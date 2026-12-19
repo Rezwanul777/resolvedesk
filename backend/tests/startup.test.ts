@@ -5,6 +5,7 @@ import { once } from "node:events";
 import test from "node:test";
 import { z } from "zod";
 import { createApp } from "../src/app.js";
+import config from "../src/app/config/index.js";
 import { readEnv } from "../src/app/config/env.js";
 import { createDatabase, type DatabaseStatus } from "../src/app/lib/database.js";
 
@@ -33,6 +34,23 @@ test("invalid values are not included in environment errors", () => {
       error.message.includes("PORT") &&
       !error.message.includes(invalidValue),
   );
+});
+
+test("JWT expiry settings accept human-readable duration values", () => {
+  const previousAccessExpiry = process.env.JWT_ACCESS_EXPIRES_IN;
+  const previousRefreshExpiry = process.env.JWT_REFRESH_EXPIRES_IN;
+
+  try {
+    process.env.JWT_ACCESS_EXPIRES_IN = "15m";
+    process.env.JWT_REFRESH_EXPIRES_IN = "7d";
+    assert.equal(config.jwt_access_expires_in, 900);
+    assert.equal(config.jwt_refresh_expires_in, 604800);
+  } finally {
+    if (previousAccessExpiry === undefined) delete process.env.JWT_ACCESS_EXPIRES_IN;
+    else process.env.JWT_ACCESS_EXPIRES_IN = previousAccessExpiry;
+    if (previousRefreshExpiry === undefined) delete process.env.JWT_REFRESH_EXPIRES_IN;
+    else process.env.JWT_REFRESH_EXPIRES_IN = previousRefreshExpiry;
+  }
 });
 
 test("the PostgreSQL probe handles missing configuration and a refused connection", async () => {

@@ -41,7 +41,16 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
   const requestId: string | undefined = res.locals.requestId;
 
   if (failure.status >= 500) {
-    logger.error("http_error", { requestId, code: failure.code });
+    const errorType =
+      error instanceof Error ? error.name : typeof error;
+    const causeCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : undefined;
+    logger.error("http_error", { requestId, code: failure.code, errorType, causeCode });
   }
   res.status(failure.status).json({
     error: {

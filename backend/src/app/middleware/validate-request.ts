@@ -1,14 +1,20 @@
 import type { RequestHandler } from "express";
-import { z } from "zod";
+import type { ZodType } from "zod";
 
-/** Read parsed, normalized input from res.locals.input in the controller. */
-export function validateRequest<T extends z.ZodType>(schema: T): RequestHandler {
-  return async (req, res, next) => {
-    res.locals.input = await schema.parseAsync({
+export function validateRequest(schema: ZodType): RequestHandler {
+  return (req, res, next) => {
+    const result = schema.safeParse({
       body: req.body,
       params: req.params,
       query: req.query,
     });
+
+    if (!result.success) {
+      next(result.error);
+      return;
+    }
+
+    res.locals.input = result.data;
     next();
   };
 }
