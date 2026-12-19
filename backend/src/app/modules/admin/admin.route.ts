@@ -8,20 +8,12 @@ import { auth } from "../../middleware/checkAuth.js";
 const router = express.Router();
 
 
-// ========================================
-// Get All Users
-// ========================================
-
 router.get(
   "/users",
   auth(Role.ADMIN),
   AdminController.getAllUsers
 );
 
-
-// ========================================
-// Update User Role
-// ========================================
 
 router.patch(
   "/users/:id/role",
@@ -32,21 +24,12 @@ router.patch(
   AdminController.updateUserRole
 );
 
-
-// ========================================
-// Dashboard Statistics
-// ========================================
-
 router.get(
   "/dashboard-stats",
   auth(Role.ADMIN),
   AdminController.getDashboardStats
 );
 
-
-// ========================================
-// Audit Logs
-// ========================================
 
 router.get(
   "/audit-logs",
