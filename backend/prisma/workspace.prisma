@@ -1,0 +1,67 @@
+model Workspace {
+  id            String       @id @default(uuid()) @db.Uuid
+  name          String
+  slug          String       @unique
+  timeZone      String       @default("Asia/Dhaka")
+  portalEnabled Boolean      @default(false)
+  ticketCounter Int          @default(0)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  defaultTeamId String?      @db.Uuid
+  defaultTeam   Team?        @relation("DefaultQueue", fields: [id, defaultTeamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  teams         Team[]       @relation("TeamWorkspace")
+  members       Member[]     @relation("MemberWorkspace")
+  categories    Category[]   @relation("CategoryWorkspace")
+  invitations   Invitation[] @relation("InvitationWorkspace")
+  tickets       Ticket[]     @relation("TicketWorkspace")
+  slaPolicies   SLAPolicy[]  @relation("SLAPolicyWorkspace")
+
+  @@unique([id, defaultTeamId])
+}
+
+model Member {
+  id                 String                @id @default(uuid()) @db.Uuid
+  workspaceId        String                @db.Uuid
+  active             Boolean               @default(true)
+  createdAt          DateTime              @default(now()) @db.Timestamptz(3)
+  userId             String                @db.Uuid
+  user               User                  @relation("MemberUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  roles              MemberRole[]          @relation("MemberRoleMember")
+  sentInvitations    Invitation[]          @relation("InvitationInviter")
+  teamMemberships    TeamMember[]          @relation("TeamMemberMember")
+  workspace          Workspace             @relation("MemberWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  tickets            Ticket[]              @relation("TicketRequester")
+  activities         Activity[]            @relation("ActivityActormember")
+  messages           Message[]             @relation("MessageAuthor")
+  submissions        TicketSubmission[]    @relation("TicketSubmissionRequester")
+  escalationSettings EscalationRecipient[] @relation("EscalationRecipientMember")
+
+  @@unique([workspaceId, userId])
+  @@unique([workspaceId, id])
+}
+
+model MemberRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  role        Role
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  memberId    String   @db.Uuid
+  member      Member   @relation("MemberRoleMember", fields: [workspaceId, memberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([memberId, role])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  email       String
+  roles       Role[]
+  tokenDigest String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  inviterId   String    @db.Uuid
+  inviter     Member    @relation("InvitationInviter", fields: [workspaceId, inviterId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  workspace   Workspace @relation("InvitationWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([workspaceId, email])
+}

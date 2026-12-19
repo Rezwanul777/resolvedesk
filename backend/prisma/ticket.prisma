@@ -1,0 +1,67 @@
+model Ticket {
+  id               String            @id @default(uuid()) @db.Uuid
+  workspaceId      String            @db.Uuid
+  ref              String
+  subject          String            @db.VarChar(160)
+  status           TicketStatus      @default(OPEN)
+  priority         Priority          @default(MEDIUM)
+  requestedUrgency Priority?
+  version          Int               @default(1)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  lastActivityAt   DateTime          @default(now()) @db.Timestamptz(3)
+  firstResolvedAt  DateTime?         @db.Timestamptz(3)
+  closedAt         DateTime?         @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  workspace        Workspace         @relation("TicketWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requesterId      String            @db.Uuid
+  requester        Member            @relation("TicketRequester", fields: [workspaceId, requesterId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  teamId           String            @db.Uuid
+  team             Team              @relation("TicketTeam", fields: [workspaceId, teamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  categoryId       String            @db.Uuid
+  category         Category          @relation("TicketCategory", fields: [workspaceId, categoryId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  ownerId          String?           @db.Uuid
+  owner            TeamMember?       @relation(fields: [workspaceId, teamId, ownerId], references: [workspaceId, teamId, id], onDelete: Restrict, onUpdate: NoAction)
+  submission       TicketSubmission?
+  slaTargets       SLATarget[]       @relation("SLATargetTicket")
+  messages         Message[]         @relation("MessageTicket")
+  activities       Activity[]        @relation("ActivityTicket")
+
+  @@unique([workspaceId, ref])
+  @@unique([workspaceId, requesterId, id])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status, lastActivityAt, id])
+  @@index([workspaceId, teamId, ownerId])
+  @@index([workspaceId, requesterId, createdAt])
+}
+
+model TicketSubmission {
+  id               String   @id @default(uuid()) @db.Uuid
+  workspaceId      String   @db.Uuid
+  requesterId      String   @db.Uuid
+  key              String
+  requestHash      String
+  ticketId         String?  @unique @db.Uuid
+  responseSnapshot Json?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  requester        Member   @relation("TicketSubmissionRequester", fields: [workspaceId, requesterId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  ticket           Ticket?  @relation(fields: [workspaceId, requesterId, ticketId], references: [workspaceId, requesterId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([workspaceId, requesterId, key])
+  @@unique([workspaceId, requesterId, ticketId])
+}
+
+model Activity {
+  id            String     @id @default(uuid()) @db.Uuid
+  workspaceId   String     @db.Uuid
+  action        String
+  oldValue      Json?
+  newValue      Json?
+  visibility    Visibility @default(INTERNAL)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  actorMemberId String?    @db.Uuid
+  actorMember   Member?    @relation("ActivityActormember", fields: [workspaceId, actorMemberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  ticketId      String     @db.Uuid
+  ticket        Ticket     @relation("ActivityTicket", fields: [workspaceId, ticketId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([ticketId, createdAt, id])
+}

@@ -1,0 +1,17 @@
+model Message {
+  id              String     @id @default(uuid()) @db.Uuid
+  workspaceId     String     @db.Uuid
+  body            String
+  visibility      Visibility @default(PUBLIC)
+  isInitial       Boolean    @default(false)
+  clientMessageId String
+  requestReopen   Boolean    @default(false)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  authorId        String     @db.Uuid
+  author          Member     @relation("MessageAuthor", fields: [workspaceId, authorId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  ticketId        String     @db.Uuid
+  ticket          Ticket     @relation("MessageTicket", fields: [workspaceId, ticketId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([ticketId, authorId, clientMessageId])
+  @@index([ticketId, createdAt, id])
+}
