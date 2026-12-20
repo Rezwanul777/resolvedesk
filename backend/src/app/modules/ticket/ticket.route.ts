@@ -1,0 +1,36 @@
+import { Router } from "express";
+import { auth } from "../../middleware/checkAuth.js";
+import { validedRequest } from "../../middleware/validedRequest.js";
+import { Role } from "../../../generated/prisma/enums.js";
+import { TicketController } from "./ticket.controller.js";
+import { CreateTicketSchema, UpdateTicketStatusSchema } from "./ticket.validation.js";
+
+const router = Router();
+
+router.post(
+  "/",
+  auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
+  validedRequest(CreateTicketSchema),
+  TicketController.createTicket,
+);
+
+router.get(
+  "/workspace/:workspaceId",
+  auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
+  TicketController.listTickets,
+);
+
+router.get(
+  "/workspace/:workspaceId/:ticketId",
+  auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
+  TicketController.getTicket,
+);
+
+router.patch(
+  "/workspace/:workspaceId/:ticketId/status",
+  auth(Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
+  validedRequest(UpdateTicketStatusSchema),
+  TicketController.updateTicketStatus,
+);
+
+export const TicketRoutes = router;

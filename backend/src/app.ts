@@ -11,6 +11,7 @@ import { AppError } from "./app/utils/app-error.js";
 import { UserRoutes } from "./app/modules/user/user.route.js";
 import { AuthRoutes } from "./app/modules/auth/auth.route.js";
 import { AdminRoutes } from "./app/modules/admin/admin.route.js";
+import { TicketRoutes } from "./app/modules/ticket/ticket.route.js";
 
 interface AppDependencies {
   config: Pick<Env, "APP_ORIGIN">;
@@ -46,6 +47,7 @@ export function createApp({ config, database }: AppDependencies) {
   app.use("/api/v1/auth", AuthRoutes);
   app.use("/api/v1/user", UserRoutes);
   app.use("/api/v1/admin", AdminRoutes);
+  app.use("/api/v1/tickets", TicketRoutes);
 
 
 
