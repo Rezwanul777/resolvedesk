@@ -2,37 +2,30 @@ enum Role {
   CUSTOMER
   AGENT
   MANAGER
-  ADMIN
+  WORKSPACE_ADMIN
 }
 
-enum AuthProvider {
-  GOOGLE
-  CREDENTIALS
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
 }
 
-enum UserStatus {
-  ACTIVE
-  BLOCKED
-  DELETED
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  RESOLVED
+  CLOSED
 }
 
-enum AccountStatus {
-  ACTIVE
-  INACTIVE
-  SUSPENDED
+enum Visibility {
+  PUBLIC
+  INTERNAL
 }
 
-
-enum PaymentStatus {
-  INITIATED
-  SUCCESS
-  FAILED
-  CANCELLED
-  REFUNDED
-}
-
-enum PaymentMethod {
-  BKASH
-  STRIPE
-  SSLCOMMERZ
+enum SLAKind {
+  FIRST_REPLY
+  RESOLUTION
 }
