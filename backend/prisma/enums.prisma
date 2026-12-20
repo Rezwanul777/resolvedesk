@@ -30,3 +30,14 @@ enum SLAKind {
   FIRST_REPLY
   RESOLUTION
 }
+
+enum AuthProvider {
+  GOOGLE
+  CREDENTIALS
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  DELETED
+}
