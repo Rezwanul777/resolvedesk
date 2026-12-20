@@ -1,4 +1,5 @@
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import type { Env } from "./app/config/env.js";
@@ -7,7 +8,9 @@ import { errorHandler, notFound } from "./app/middleware/error-handler.js";
 import { requestContext } from "./app/middleware/request-context.js";
 import { createApiRoutes } from "./app/modules/index.js";
 import { AppError } from "./app/utils/app-error.js";
-import { sendResponse } from "./app/utils/send-response.js";
+import { UserRoutes } from "./app/modules/user/user.route.js";
+import { AuthRoutes } from "./app/modules/auth/auth.route.js";
+import { AdminRoutes } from "./app/modules/admin/admin.route.js";
 
 interface AppDependencies {
   config: Pick<Env, "APP_ORIGIN">;
@@ -21,6 +24,7 @@ export function createApp({ config, database }: AppDependencies) {
   app.use(requestContext);
   app.use(helmet());
   app.use(cors({ origin: config.APP_ORIGIN, credentials: true }));
+  app.use(cookieParser());
   app.use((req, _res, next) => {
     const origin = req.get("Origin");
     const safeMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method);
@@ -33,10 +37,18 @@ export function createApp({ config, database }: AppDependencies) {
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/", (_req, res) => {
-    sendResponse(res, 200, { service: "resolvedesk-api", health: "/api/v1/health" });
+    res.status(200).json({
+      data: { service: "resolvedesk-api", health: "/api/v1/health" },
+    });
   });
 
   app.use("/api/v1", createApiRoutes(database));
+  app.use("/api/v1/auth", AuthRoutes);
+  app.use("/api/v1/user", UserRoutes);
+  app.use("/api/v1/admin", AdminRoutes);
+
+
+
   app.use(notFound);
   app.use(errorHandler);
   return app;
