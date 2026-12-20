@@ -3,6 +3,7 @@ enum Role {
   AGENT
   MANAGER
   WORKSPACE_ADMIN
+  ADMIN
 }
 
 enum Priority {
