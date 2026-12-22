@@ -1,0 +1,145 @@
+/**
+ * MOCK AUTH API (frontend only).
+ *
+ * Everything here runs in the browser and stores data in localStorage so the
+ * screens work without a backend. It is NOT secure: passwords are stored in
+ * plain text. Never use a real password with it. It is switched on by
+ * NEXT_PUBLIC_USE_MOCK_API (see src/lib/auth-api.ts).
+ */
+import { ApiError } from "@/lib/api-client";
+import type { SignInInput, SignUpInput, User, VerifyEmailInput } from "@/types/auth";
+
+type StoredUser = User & { password: string };
+
+const USERS_KEY = "resolvedesk.users";
+const SESSION_KEY = "resolvedesk.session";
+const PENDING_KEY = "resolvedesk.pending";
+
+/** In demo mode every verification code is this. The real backend emails a random one. */
+export const DEMO_OTP = "123456";
+
+// A demo customer so the sign-in screen works straight away.
+const DEMO_USER: StoredUser = {
+  id: "demo-maya",
+  name: "Maya R.",
+  email: "maya@example.com",
+  password: "password123",
+  role: "CUSTOMER",
+  emailVerified: true,
+};
+
+export const DEMO_CREDENTIALS = {
+  email: DEMO_USER.email,
+  password: DEMO_USER.password,
+};
+
+const wait = (ms = 700) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function readUsers(): StoredUser[] {
+  try {
+    const raw = window.localStorage.getItem(USERS_KEY);
+    const users: StoredUser[] = raw ? JSON.parse(raw) : [];
+    return users.some((u) => u.email === DEMO_USER.email) ? users : [DEMO_USER, ...users];
+  } catch {
+    return [DEMO_USER];
+  }
+}
+
+function toUser(stored: StoredUser): User {
+  const { password, ...user } = stored;
+  void password;
+  return user;
+}
+
+export async function getCurrentUser(): Promise<User | null> {
+  await wait(150);
+  try {
+    const email = window.localStorage.getItem(SESSION_KEY);
+    if (!email) return null;
+    const found = readUsers().find((u) => u.email === email);
+    return found ? toUser(found) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signIn(input: SignInInput): Promise<User> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  const found = readUsers().find((u) => u.email === email);
+  if (!found || found.password !== input.password) {
+    throw new ApiError("Email or password is not correct.", { status: 401 });
+  }
+  window.localStorage.setItem(SESSION_KEY, found.email);
+  return toUser(found);
+}
+
+/** Like the real API: saves the details, "emails" a code, does NOT sign the person in. */
+export async function signUp(input: SignUpInput): Promise<void> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  if (readUsers().some((u) => u.email === email)) {
+    throw new ApiError("User with this email already exists", {
+      status: 409,
+      fields: { email: "This email is already registered." },
+    });
+  }
+  const pending: StoredUser = {
+    id: crypto.randomUUID(),
+    name: input.name.trim(),
+    email,
+    password: input.password,
+    role: "CUSTOMER",
+    emailVerified: true,
+  };
+  window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+}
+
+/** Pretends to be "Continue with Google": signs in (or creates) a demo Google account. */
+export async function googleSignIn(): Promise<User> {
+  await wait(900);
+  const email = "gina.google@example.com";
+  const users = readUsers();
+  let found = users.find((u) => u.email === email);
+  if (!found) {
+    found = {
+      id: crypto.randomUUID(),
+      name: "Gina Google",
+      email,
+      password: "",
+      role: "CUSTOMER",
+      emailVerified: true,
+    };
+    window.localStorage.setItem(USERS_KEY, JSON.stringify([...users, found]));
+  }
+  window.localStorage.setItem(SESSION_KEY, found.email);
+  return toUser(found);
+}
+
+/** Checks the code, creates the account and signs in, like the real backend. */
+export async function verifyEmail(input: VerifyEmailInput): Promise<User> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  let pending: StoredUser | null = null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    pending = raw ? JSON.parse(raw) : null;
+  } catch {
+    pending = null;
+  }
+  if (!pending || pending.email !== email) {
+    throw new ApiError("Registration data has expired. Register again.", { status: 410 });
+  }
+  if (input.otp !== DEMO_OTP) {
+    throw new ApiError("The verification code is invalid or expired.", { status: 400 });
+  }
+  window.localStorage.setItem(USERS_KEY, JSON.stringify([...readUsers(), pending]));
+  window.localStorage.removeItem(PENDING_KEY);
+  window.localStorage.setItem(SESSION_KEY, pending.email);
+  return toUser(pending);
+}
+
+export async function signOut(): Promise<void> {
+  await wait(250);
+  window.localStorage.removeItem(SESSION_KEY);
+}
