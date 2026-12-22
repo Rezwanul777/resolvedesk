@@ -1,0 +1,90 @@
+"use client";
+
+import Link from "next/link";
+import { LifeBuoy, SearchX } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useCurrentUser } from "@/hooks/use-auth";
+import { useMyWorkspaces, usePublicWorkspace } from "@/hooks/use-workspaces";
+import { ApiError } from "@/lib/api-client";
+
+//This is the public business page /b/<slug>.
+//it will be shown to the user when they want to raise ticket(complain issue korbe)
+
+
+export function BusinessPortal({ slug }: { slug: string }) {
+  const business = usePublicWorkspace(slug);
+  const { data: user } = useCurrentUser();
+  const mine = useMyWorkspaces(!!user);
+
+  if (business.isPending) {
+    return <div className="h-48 animate-pulse rounded-xl bg-secondary" aria-label="Loading" />;
+  }
+
+  if (business.isError) {
+    const notFound = business.error instanceof ApiError && business.error.status === 404;
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-start gap-3 p-6" role="alert">
+          <span className="flex size-11 items-center justify-center rounded-full bg-red-50 text-destructive">
+            <SearchX className="size-5" aria-hidden="true" />
+          </span>
+          <h1 className="text-2xl font-bold">
+            {notFound ? "We could not find this business" : "Something went wrong"}
+          </h1>
+          <p className="text-[15px] text-muted-foreground">
+            {notFound
+              ? "Check the link you were given, or ask the business to send it again."
+              : business.error.message}
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/">Go to home</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const membership = mine.data?.find((m) => m.workspace.slug === slug);
+  const isManager = membership?.roles.includes("MANAGER");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="rounded-xl bg-navy p-8 text-white">
+        <p className="text-sm font-semibold uppercase tracking-wide text-slate-300">Help centre</p>
+        <h1 className="mt-2 text-4xl font-bold leading-tight">{business.data.name}</h1>
+        <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-300">
+          Tell us what went wrong and we will get back to you. You can follow every request here.
+        </p>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          {user ? (
+            // Ticket screens are added in the next step (/b/<slug>/new).
+            <Button size="lg" disabled>
+              <LifeBuoy className="size-4" aria-hidden="true" /> Get help (coming next)
+            </Button>
+          ) : (
+            <>
+              <Button size="lg" asChild>
+                <Link href="/sign-up">Create account to get help</Link>
+              </Button>
+              <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {isManager && (
+        <Card>
+          <CardContent className="p-5 text-[15px] leading-relaxed">
+            <strong>You manage this business.</strong> Teams, categories and deadlines are set up
+            in a later step. For now this is the page your customers see.
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

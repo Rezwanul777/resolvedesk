@@ -47,7 +47,7 @@ export default function HomePage() {
         {/* Hero */}
         <section className="bg-secondary px-6 py-16 lg:px-12 lg:py-20">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-12">
-            <div className="flex min-w-[300px] flex-1 basis-[480px] flex-col gap-6">
+            <div className="flex min-w-75 flex-1 basis-120 flex-col gap-6">
               <span className="self-start rounded-full bg-teal-100 px-3 py-1.5 text-[13px] font-semibold text-accent-foreground">
                 Customer support and helpdesk
               </span>
@@ -69,9 +69,9 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="flex min-w-[300px] flex-1 basis-[400px] justify-center">
+            <div className="flex min-w-75 flex-1 basis-100 justify-center">
               <Card
-                className="w-full max-w-[460px] rounded-2xl p-6 shadow-xl shadow-slate-900/10"
+                className="w-full max-w-115 rounded-2xl p-6 shadow-xl shadow-slate-900/10"
                 aria-label="Example ticket"
               >
                 <div className="flex flex-col gap-4">
@@ -85,11 +85,11 @@ export default function HomePage() {
                     Order 5821 says delivered but not received
                   </p>
                   <div className="flex flex-wrap gap-3">
-                    <div className="min-w-[120px] flex-1 rounded-lg bg-secondary p-3">
+                    <div className="min-w-30 flex-1 rounded-lg bg-secondary p-3">
                       <div className="text-xs text-muted-foreground">Owner</div>
                       <div className="mt-0.5 font-semibold">Nadia R.</div>
                     </div>
-                    <div className="min-w-[120px] flex-1 rounded-lg bg-secondary p-3">
+                    <div className="min-w-30 flex-1 rounded-lg bg-secondary p-3">
                       <div className="text-xs text-muted-foreground">Priority</div>
                       <div className="mt-0.5 font-semibold">Medium</div>
                     </div>
@@ -183,7 +183,7 @@ export default function HomePage() {
         {/* Call to action */}
         <section className="px-6 pb-16 pt-10 lg:px-12">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 rounded-3xl border border-teal-200 bg-accent p-8 sm:p-11">
-            <div className="min-w-[260px] flex-1 basis-[420px]">
+            <div className="min-w-65 flex-1 basis-105">
               <h2 className="mb-1.5 text-3xl font-bold">Set up your support desk today</h2>
               <p className="text-base leading-relaxed text-slate-800">
                 Create an account, invite your team, and publish your first help article.
@@ -199,7 +199,7 @@ export default function HomePage() {
       <footer className="border-t px-6 py-6 lg:px-12">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
           <Logo className="scale-90" />
-          <span>Kaizen-7 (KZ7-04) · Frontend demo, not a live product</span>
+          <span>Copyright by Team ResolveDesk</span>
         </div>
       </footer>
     </>

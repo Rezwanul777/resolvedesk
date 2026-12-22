@@ -14,7 +14,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrentUser, useSignIn } from "@/hooks/use-auth";
-import { DEMO_CREDENTIALS, USE_MOCK_API } from "@/lib/auth-api";
+import {
+  DEMO_ADMIN_CREDENTIALS,
+  DEMO_CREDENTIALS,
+  DEMO_MANAGER_CREDENTIALS,
+  USE_MOCK_API,
+} from "@/lib/auth-api";
 
 const schema = z.object({
   email: z.string().min(1, "Enter your email address.").email("Enter a valid email address."),
@@ -117,19 +122,29 @@ export function SignInForm() {
       </Card>
 
       {USE_MOCK_API && (
-        <div className="rounded-md border border-dashed border-input bg-background p-3 text-sm text-muted-foreground">
-          <strong className="text-foreground">Demo account:</strong> {DEMO_CREDENTIALS.email} /{" "}
-          {DEMO_CREDENTIALS.password}{" "}
-          <button
-            type="button"
-            className="font-semibold text-primary underline-offset-4 hover:underline"
-            onClick={() => {
-              setValue("email", DEMO_CREDENTIALS.email);
-              setValue("password", DEMO_CREDENTIALS.password);
-            }}
-          >
-            Fill in
-          </button>
+        <div className="flex flex-col gap-2 rounded-md border border-dashed border-input bg-background p-3 text-sm text-muted-foreground">
+          <strong className="text-foreground">Demo accounts (password123)</strong>
+          {[
+            { label: "Customer", creds: DEMO_CREDENTIALS },
+            { label: "Business manager", creds: DEMO_MANAGER_CREDENTIALS },
+            { label: "Platform admin", creds: DEMO_ADMIN_CREDENTIALS },
+          ].map(({ label, creds }) => (
+            <div key={label} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {label}: {creds.email}
+              </span>
+              <button
+                type="button"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+                onClick={() => {
+                  setValue("email", creds.email);
+                  setValue("password", creds.password);
+                }}
+              >
+                Fill in
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
