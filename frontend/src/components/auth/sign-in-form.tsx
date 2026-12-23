@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrentUser, useSignIn } from "@/hooks/use-auth";
+import { safeNextPath, withNext } from "@/lib/next-path";
 import {
   DEMO_ADMIN_CREDENTIALS,
   DEMO_CREDENTIALS,
@@ -30,6 +31,7 @@ type FormValues = z.infer<typeof schema>;
 
 export function SignInForm() {
   const router = useRouter();
+  const next = safeNextPath(useSearchParams().get("next"));
   const { data: user } = useCurrentUser();
   const signIn = useSignIn();
 
@@ -45,8 +47,8 @@ export function SignInForm() {
 
   // Already signed in? Go home.
   useEffect(() => {
-    if (user) router.replace("/");
-  }, [user, router]);
+    if (user) router.replace(next ?? "/");
+  }, [user, router, next]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -90,7 +92,7 @@ export function SignInForm() {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="password">Password</Label>
-                <Link href="#" className="text-sm text-primary hover:underline">
+                <Link href="/forgot-password" className="text-sm text-primary hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -150,7 +152,7 @@ export function SignInForm() {
 
       <p className="text-center text-[15px] text-muted-foreground">
         New here?{" "}
-        <Link href="/sign-up" className="font-semibold text-primary hover:underline">
+        <Link href={withNext("/sign-up", next)} className="font-semibold text-primary hover:underline">
           Create an account
         </Link>
       </p>

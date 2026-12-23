@@ -1,0 +1,305 @@
+/**
+ * MOCK TICKET API (frontend only), stored in localStorage like the other mock files.
+ * It follows the same rules the backend guide asks for: one ticket per submission key,
+ * one message per clientMessageId, 409 on a closed ticket, and customers see only their own cases.
+ */
+import { ApiError } from "@/lib/api-client";
+import { getCurrentUser } from "@/lib/auth-mock";
+import { ensureCustomerMembership, findWorkspaceById } from "@/lib/workspaces-mock";
+import type {
+  Category,
+  CreateTicketInput,
+  Paged,
+  SendMessageInput,
+  TicketDetail,
+  TicketListQuery,
+  TicketMessage,
+  TicketStatus,
+  TicketSummary,
+} from "@/types/ticket";
+
+type StoredTicket = {
+  id: string;
+  workspaceId: string;
+  ref: string;
+  subject: string;
+  status: TicketStatus;
+  requestedUrgency: string | null;
+  categoryId: string;
+  requesterId: string;
+  createdAt: string;
+  lastActivityAt: string;
+  version: number;
+};
+
+type StoredMessage = {
+  id: string;
+  ticketId: string;
+  body: string;
+  createdAt: string;
+  isInitial: boolean;
+  authorName: string;
+  isStaff: boolean;
+  authorUserId: string | null;
+  clientMessageId: string;
+};
+
+type Db = {
+  tickets: StoredTicket[];
+  messages: StoredMessage[];
+  counters: Record<string, number>;
+  /** submission key -> ticket id */
+  submissions: Record<string, string>;
+};
+
+const DB_KEY = "resolvedesk.tickets";
+const wait = (ms = 600) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const NORTHWIND = "ws-northwind";
+const SEED_CATEGORIES: Category[] = [
+  { id: "cat-delivery", name: "Delivery" },
+  { id: "cat-payment", name: "Payment" },
+  { id: "cat-account", name: "Account" },
+  { id: "cat-other", name: "Other" },
+];
+
+const SEED: Db = {
+  counters: { [NORTHWIND]: 41 },
+  submissions: {},
+  tickets: [
+    {
+      id: "t-41", workspaceId: NORTHWIND, ref: "NORTHWIND-00041",
+      subject: "Order 5821 says delivered but I have not received it",
+      status: "WAITING_FOR_CUSTOMER", requestedUrgency: "MEDIUM", categoryId: "cat-delivery",
+      requesterId: "demo-maya", createdAt: "2026-12-21T09:00:00.000Z",
+      lastActivityAt: "2026-12-21T11:20:00.000Z", version: 3,
+    },
+    {
+      id: "t-38", workspaceId: NORTHWIND, ref: "NORTHWIND-00038",
+      subject: "Where can I download last month's invoice?",
+      status: "RESOLVED", requestedUrgency: "LOW", categoryId: "cat-payment",
+      requesterId: "demo-maya", createdAt: "2026-12-14T08:30:00.000Z",
+      lastActivityAt: "2026-12-14T10:05:00.000Z", version: 4,
+    },
+    {
+      id: "t-30", workspaceId: NORTHWIND, ref: "NORTHWIND-00030",
+      subject: "Please update my shipping address",
+      status: "CLOSED", requestedUrgency: null, categoryId: "cat-account",
+      requesterId: "demo-maya", createdAt: "2026-12-02T15:00:00.000Z",
+      lastActivityAt: "2026-12-03T09:00:00.000Z", version: 5,
+    },
+  ],
+  messages: [
+    { id: "m-41-1", ticketId: "t-41", body: "My order 5821 says delivered, but I have not received it.", createdAt: "2026-12-21T09:00:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-41-1" },
+    { id: "m-41-2", ticketId: "t-41", body: "Hi Maya, could you confirm the delivery date shown in tracking for order 5821? I will use that to check the delivery record.", createdAt: "2026-12-21T11:20:00.000Z", isInitial: false, authorName: "Priya (Support)", isStaff: true, authorUserId: null, clientMessageId: "seed-41-2" },
+    { id: "m-38-1", ticketId: "t-38", body: "Where can I download last month's invoice?", createdAt: "2026-12-14T08:30:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-38-1" },
+    { id: "m-38-2", ticketId: "t-38", body: "You can find it under Account, then Billing. I have also emailed you a copy. Let us know if it is missing.", createdAt: "2026-12-14T10:05:00.000Z", isInitial: false, authorName: "Karim (Support)", isStaff: true, authorUserId: null, clientMessageId: "seed-38-2" },
+    { id: "m-30-1", ticketId: "t-30", body: "Please update my shipping address to 12 Lake Road.", createdAt: "2026-12-02T15:00:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-30-1" },
+    { id: "m-30-2", ticketId: "t-30", body: "Done. Your new address is saved for future orders.", createdAt: "2026-12-03T09:00:00.000Z", isInitial: false, authorName: "Priya (Support)", isStaff: true, authorUserId: null, clientMessageId: "seed-30-2" },
+  ],
+};
+
+function readDb(): Db {
+  try {
+    const raw = window.localStorage.getItem(DB_KEY);
+    if (raw) return JSON.parse(raw) as Db;
+  } catch {
+    /* fall through to the seed */
+  }
+  return structuredClone(SEED);
+}
+
+function writeDb(db: Db) {
+  window.localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+async function requireUser() {
+  const user = await getCurrentUser();
+  if (!user) throw new ApiError("You are not logged in. Please log in first.", { status: 401 });
+  return user;
+}
+
+/** The real backend creates a default team and category with every business. */
+function categoriesFor(workspaceId: string): Category[] {
+  if (workspaceId === NORTHWIND) return SEED_CATEGORIES;
+  return [
+    { id: `cat-general-${workspaceId}`, name: "General" },
+    { id: `cat-other-${workspaceId}`, name: "Other" },
+  ];
+}
+
+function toSummary(t: StoredTicket): TicketSummary {
+  const category = categoriesFor(t.workspaceId).find((c) => c.id === t.categoryId) ?? null;
+  return {
+    id: t.id,
+    ref: t.ref,
+    subject: t.subject,
+    status: t.status,
+    createdAt: t.createdAt,
+    lastActivityAt: t.lastActivityAt,
+    category,
+  };
+}
+
+function toMessage(m: StoredMessage): TicketMessage {
+  return {
+    id: m.id,
+    body: m.body,
+    createdAt: m.createdAt,
+    isInitial: m.isInitial,
+    author: { name: m.authorName, isStaff: m.isStaff },
+  };
+}
+
+function ownTicket(db: Db, workspaceId: string, ticketId: string, userId: string) {
+  // The same message for "not yours" and "does not exist", so nothing leaks.
+  const ticket = db.tickets.find(
+    (t) => t.id === ticketId && t.workspaceId === workspaceId && t.requesterId === userId,
+  );
+  if (!ticket) throw new ApiError("Ticket not found.", { status: 404, code: "TICKET_NOT_FOUND" });
+  return ticket;
+}
+
+/** GET /workspaces/:workspaceId/categories */
+export async function getCategories(workspaceId: string): Promise<Category[]> {
+  await wait(250);
+  return categoriesFor(workspaceId);
+}
+
+/** POST /tickets */
+export async function createTicket(input: CreateTicketInput): Promise<TicketSummary> {
+  await wait(800);
+  const user = await requireUser();
+  const workspace = findWorkspaceById(input.workspaceId);
+  if (!workspace || workspace.status !== "ACTIVE") {
+    throw new ApiError("Business not found.", { status: 404, code: "WORKSPACE_NOT_FOUND" });
+  }
+  const db = readDb();
+
+  // Same key again: return the first result, create nothing.
+  const existingId = db.submissions[`${user.id}:${input.idempotencyKey}`];
+  const existing = existingId ? db.tickets.find((t) => t.id === existingId) : null;
+  if (existing) return toSummary(existing);
+
+  const categories = categoriesFor(input.workspaceId);
+  const categoryId = input.categoryId ?? categories[0].id;
+  if (!categories.some((c) => c.id === categoryId)) {
+    throw new ApiError("Active category not found.", {
+      status: 404,
+      code: "CATEGORY_NOT_FOUND",
+      fields: { categoryId: "Choose one of the categories in the list." },
+    });
+  }
+
+  ensureCustomerMembership(input.workspaceId, user.id);
+  const number = (db.counters[input.workspaceId] ?? 0) + 1;
+  db.counters[input.workspaceId] = number;
+  const now = new Date().toISOString();
+  const ticket: StoredTicket = {
+    id: crypto.randomUUID(),
+    workspaceId: input.workspaceId,
+    ref: `${workspace.slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-${String(number).padStart(5, "0")}`,
+    subject: input.subject.trim(),
+    status: "OPEN",
+    requestedUrgency: input.requestedUrgency ?? null,
+    categoryId,
+    requesterId: user.id,
+    createdAt: now,
+    lastActivityAt: now,
+    version: 1,
+  };
+  db.tickets.push(ticket);
+  db.messages.push({
+    id: crypto.randomUUID(),
+    ticketId: ticket.id,
+    body: input.body.trim(),
+    createdAt: now,
+    isInitial: true,
+    authorName: user.name,
+    isStaff: false,
+    authorUserId: user.id,
+    clientMessageId: crypto.randomUUID(),
+  });
+  db.submissions[`${user.id}:${input.idempotencyKey}`] = ticket.id;
+  writeDb(db);
+  return toSummary(ticket);
+}
+
+/** GET /tickets/workspace/:workspaceId?page&limit&status&search  (a customer sees only their own) */
+export async function listTickets(
+  workspaceId: string,
+  query: TicketListQuery,
+): Promise<Paged<TicketSummary>> {
+  await wait(400);
+  const user = await requireUser();
+  const search = query.search?.trim().toLowerCase();
+  const all = readDb()
+    .tickets.filter((t) => t.workspaceId === workspaceId && t.requesterId === user.id)
+    .filter((t) => !query.status || t.status === query.status)
+    .filter(
+      (t) => !search || t.subject.toLowerCase().includes(search) || t.ref.toLowerCase().includes(search),
+    )
+    .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+  const total = all.length;
+  const totalPages = Math.max(1, Math.ceil(total / query.limit));
+  const page = Math.min(Math.max(query.page, 1), totalPages);
+  return {
+    data: all.slice((page - 1) * query.limit, page * query.limit).map(toSummary),
+    meta: { page, limit: query.limit, total, totalPages },
+  };
+}
+
+/** GET /tickets/workspace/:workspaceId/:ticketId */
+export async function getTicket(workspaceId: string, ticketId: string): Promise<TicketDetail> {
+  await wait(400);
+  const user = await requireUser();
+  const db = readDb();
+  const ticket = ownTicket(db, workspaceId, ticketId, user.id);
+  const messages = db.messages
+    .filter((m) => m.ticketId === ticket.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(toMessage);
+  return { ...toSummary(ticket), version: ticket.version, messages };
+}
+
+/** POST /tickets/workspace/:workspaceId/:ticketId/messages */
+export async function sendMessage(input: SendMessageInput): Promise<TicketMessage> {
+  await wait(600);
+  const user = await requireUser();
+  const db = readDb();
+  const ticket = ownTicket(db, input.workspaceId, input.ticketId, user.id);
+
+  // Same clientMessageId again: return the saved message, add nothing.
+  const sent = db.messages.find(
+    (m) => m.ticketId === ticket.id && m.authorUserId === user.id && m.clientMessageId === input.clientMessageId,
+  );
+  if (sent) return toMessage(sent);
+
+  if (ticket.status === "CLOSED") {
+    throw new ApiError("This ticket is closed. Start a new request instead.", {
+      status: 409,
+      code: "TICKET_CLOSED",
+    });
+  }
+  const now = new Date().toISOString();
+  const message: StoredMessage = {
+    id: crypto.randomUUID(),
+    ticketId: ticket.id,
+    body: input.body.trim(),
+    createdAt: now,
+    isInitial: false,
+    authorName: user.name,
+    isStaff: false,
+    authorUserId: user.id,
+    clientMessageId: input.clientMessageId,
+  };
+  db.messages.push(message);
+  // A reply to "Waiting for you" resumes the work; a reply to Resolved asks for more help.
+  if (ticket.status === "WAITING_FOR_CUSTOMER" || ticket.status === "RESOLVED") {
+    ticket.status = "IN_PROGRESS";
+  }
+  ticket.lastActivityAt = now;
+  ticket.version += 1;
+  writeDb(db);
+  return toMessage(message);
+}

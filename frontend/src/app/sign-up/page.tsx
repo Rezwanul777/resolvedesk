@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -11,7 +12,9 @@ export default function SignUpPage() {
       title="Create your account"
       description="Submit requests, follow progress and rate the solution. It takes a minute."
     >
-      <SignUpForm />
+      <Suspense fallback={null}>
+        <SignUpForm />
+      </Suspense>
     </AuthShell>
   );
 }

@@ -176,6 +176,34 @@ export async function verifyEmail(input: VerifyEmailInput): Promise<User> {
   return toUser(pending);
 }
 
+export async function forgotPassword(input: { email: string }): Promise<void> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  const found = readUsers().find((u) => u.email === email);
+  if (!found) throw new ApiError("No account uses this email.", { status: 404 });
+  if (!found.password) {
+    throw new ApiError("This account uses Google. Sign in with Google instead.", { status: 400 });
+  }
+}
+
+export async function resetPassword(input: {
+  email: string;
+  otp: string;
+  newPassword: string;
+}): Promise<void> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  if (input.otp !== DEMO_OTP) {
+    throw new ApiError("The reset code is invalid or expired.", { status: 400 });
+  }
+  const users = readUsers();
+  const index = users.findIndex((u) => u.email === email);
+  if (index === -1) throw new ApiError("No account uses this email.", { status: 404 });
+  users[index] = { ...users[index], password: input.newPassword };
+  // Save the full list so the demo users keep their new password too.
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
 export async function signOut(): Promise<void> {
   await wait(250);
   window.localStorage.removeItem(SESSION_KEY);

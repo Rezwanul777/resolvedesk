@@ -21,6 +21,8 @@ export const DEMO_OTP = mock.DEMO_OTP;
  *   POST /auth/register      -> 201, emails a 6-digit code (no sign-in yet)
  *   POST /auth/verify-email  -> { data: { user, ... } } and signs the person in
  *   POST /auth/google        -> body { idToken } from the Google button, signs in
+ *   POST /auth/forgot-password -> body { email }, emails a 6-digit code
+ *   POST /auth/reset-password  -> body { email, otp, newPassword }
  *   POST /auth/logout        -> clears the cookies (the backend must add this)
  */
 export async function getCurrentUser(): Promise<User | null> {
@@ -62,6 +64,21 @@ export async function googleSignIn(idToken?: string): Promise<User> {
   if (!idToken) throw new Error("Google did not return a sign-in token.");
   await request("/auth/google", { method: "POST", body: { idToken } });
   return request<User>("/auth/me");
+}
+
+/** Emails a 6-digit reset code. The backend answers the same way for unknown emails. */
+export async function forgotPassword(input: { email: string }): Promise<void> {
+  if (USE_MOCK_API) return mock.forgotPassword(input);
+  await request("/auth/forgot-password", { method: "POST", body: input });
+}
+
+export async function resetPassword(input: {
+  email: string;
+  otp: string;
+  newPassword: string;
+}): Promise<void> {
+  if (USE_MOCK_API) return mock.resetPassword(input);
+  await request("/auth/reset-password", { method: "POST", body: input });
 }
 
 export async function signOut(): Promise<void> {

@@ -112,6 +112,21 @@ export async function request<T = void>(
   }
 }
 
+export type PageMeta = { page: number; limit: number; total: number; totalPages: number };
+
+/** Like request(), for list routes that answer { data: [...], meta: { page, limit, total, totalPages } }. */
+export async function requestPage<T>(
+  path: string,
+  options?: FetchOptions<"json">,
+): Promise<{ data: T[]; meta: PageMeta }> {
+  try {
+    const res = await api<{ data: T[]; meta: PageMeta }>(path, options);
+    return { data: res.data, meta: res.meta };
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }

@@ -145,7 +145,7 @@ export async function getPublicWorkspace(slug: string): Promise<PublicWorkspace>
   if (!found || !found.portalEnabled || found.status !== "ACTIVE") {
     throw new ApiError("Business not found.", { status: 404, code: "WORKSPACE_NOT_FOUND" });
   }
-  return { name: found.name, slug: found.slug };
+  return { id: found.id, name: found.name, slug: found.slug };
 }
 
 /** GET /admin/workspaces  (super admin only) */
@@ -218,4 +218,20 @@ export async function setWorkspaceStatus(id: string, status: WorkspaceStatus): P
   workspace.status = status;
   writeDb(db);
   return workspace;
+}
+
+/** Used by tickets-mock.ts: look a business up by id. */
+export function findWorkspaceById(id: string): Workspace | null {
+  return readDb().workspaces.find((w) => w.id === id) ?? null;
+}
+
+/**
+ * Used by tickets-mock.ts. The real backend does this on sign-up through a business
+ * link or on the first request: a person who asks a business for help becomes its Customer.
+ */
+export function ensureCustomerMembership(workspaceId: string, userId: string) {
+  const db = readDb();
+  if (db.members.some((m) => m.workspaceId === workspaceId && m.userId === userId)) return;
+  db.members.push({ workspaceId, userId, invitedEmail: null, roles: ["CUSTOMER"] });
+  writeDb(db);
 }
