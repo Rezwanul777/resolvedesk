@@ -1,5 +1,6 @@
 
 import type { ReactNode } from "react";
+
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardTopbar } from "@/components/dashboard/DashboardTopbar";
 
@@ -11,13 +12,13 @@ export default function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
   return (
-    <div className="min-h-screen bg-[#080D19] text-slate-100">
+    <div className="min-h-screen bg-[#1F2B47] text-slate-100">
       {/* Desktop Sidebar */}
       <div className="fixed inset-y-0 left-0 z-40 hidden w-72 lg:block">
         <DashboardSidebar />
       </div>
 
-      {/* Main Content */}
+      {/* Main Area */}
       <div className="min-h-screen lg:pl-72">
         <DashboardTopbar />
 

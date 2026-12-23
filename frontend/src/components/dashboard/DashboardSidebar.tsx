@@ -15,12 +15,9 @@ import {
   Settings,
   Headset,
   ChevronDown,
-  Plus,
-  LifeBuoy,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
 const navigation = [
@@ -60,40 +57,45 @@ export function DashboardSidebar({
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-full w-full flex-col border-r border-slate-800 bg-[#0B1120]">
+    <aside className="flex h-full w-full flex-col border-r border-[#9BAFD8] bg-[#AEC0E6] text-[#243451]">
       {/* Logo */}
       <div className="flex h-20 items-center gap-3 px-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 shadow-lg shadow-blue-600/20">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#315FAE] shadow-lg shadow-blue-900/20">
           <Headset className="h-6 w-6 text-white" />
         </div>
 
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-white">
-            Resolve<span className="text-blue-500">Desk</span>
+          <h1 className="text-lg font-bold tracking-tight text-[#1F2B47]">
+            Resolve<span className="text-[#315FAE]">Desk</span>
           </h1>
-          <p className="text-[10px] font-medium uppercase tracking-[2px] text-slate-500">
+          <p className="text-[10px] font-semibold uppercase tracking-[2px] text-[#52688F]">
             Support workspace
           </p>
         </div>
       </div>
 
-      <Separator className="bg-slate-800" />
+      <Separator className="bg-[#91A6D1]" />
 
-      {/* Workspace */}
+      {/* Workspace Switcher */}
       <div className="px-4 py-5">
-        <button className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-left transition hover:bg-slate-800">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between rounded-xl border border-[#91A6D1] bg-[#C4D2EE] p-3 text-left transition hover:bg-[#D0DCF2]"
+        >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-sm font-bold text-indigo-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#315FAE] text-sm font-bold text-white">
               AC
             </div>
+
             <div>
-              <p className="text-sm font-semibold text-slate-100">
+              <p className="text-sm font-semibold text-[#1F2B47]">
                 Acme Corporation
               </p>
-              <p className="text-xs text-slate-500">Free Plan</p>
+              <p className="text-xs text-[#52688F]">Free Plan</p>
             </div>
           </div>
-          <ChevronDown className="h-4 w-4 text-slate-500" />
+
+          <ChevronDown className="h-4 w-4 text-[#52688F]" />
         </button>
       </div>
 
@@ -101,13 +103,14 @@ export function DashboardSidebar({
       <nav className="flex-1 space-y-7 overflow-y-auto px-4 pb-5">
         {navigation.map((group) => (
           <div key={group.title}>
-            <p className="mb-3 px-3 text-[10px] font-bold tracking-[1.8px] text-slate-500">
+            <p className="mb-3 px-3 text-[10px] font-bold tracking-[1.8px] text-[#647A9F]">
               {group.title}
             </p>
 
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
+
                 const active =
                   item.href === "/dashboard"
                     ? pathname === item.href
@@ -122,8 +125,8 @@ export function DashboardSidebar({
                     className={cn(
                       "group flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-all",
                       active
-                        ? "bg-blue-600/15 font-semibold text-blue-400"
-                        : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                        ? "bg-[#315FAE] font-semibold text-white shadow-md shadow-blue-900/10"
+                        : "text-[#344B72] hover:bg-[#C4D2EE] hover:text-[#1F2B47]"
                     )}
                   >
                     <span className="flex items-center gap-3">
@@ -132,7 +135,14 @@ export function DashboardSidebar({
                     </span>
 
                     {item.count && (
-                      <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                      <span
+                        className={cn(
+                          "rounded-md px-2 py-0.5 text-xs",
+                          active
+                            ? "bg-white/15 text-white"
+                            : "bg-[#D2DDF2] text-[#344B72]"
+                        )}
+                      >
                         {item.count}
                       </span>
                     )}
@@ -144,29 +154,9 @@ export function DashboardSidebar({
         ))}
       </nav>
 
-      {/* Help Card */}
-      <div className="p-4">
-        <div className="rounded-xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-4">
-          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-            <LifeBuoy className="h-5 w-5" />
-          </div>
-
-          <p className="text-sm font-semibold text-white">
-            Need some help?
-          </p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            Our support team is here to help you.
-          </p>
-
-          <Button
-            size="sm"
-            className="mt-3 w-full bg-slate-800 text-slate-200 hover:bg-slate-700"
-          >
-            Contact Support
-          </Button>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between px-2 text-xs text-slate-600">
+      {/* Footer */}
+      <div className="border-t border-[#91A6D1] px-6 py-4">
+        <div className="flex items-center justify-between text-xs font-medium text-[#52688F]">
           <span>ResolveDesk</span>
           <span>v1.0.0</span>
         </div>
