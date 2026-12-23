@@ -31,6 +31,21 @@ enum SLAKind {
   RESOLUTION
 }
 
+enum ArticlePublicationState {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum NotificationType {
+  MENTION
+}
+
+enum AttachmentStorageType {
+  IMAGE
+  RAW
+}
+
 enum AuthProvider {
   GOOGLE
   CREDENTIALS

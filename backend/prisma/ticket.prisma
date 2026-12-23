@@ -25,6 +25,7 @@ model Ticket {
   slaTargets       SLATarget[]       @relation("SLATargetTicket")
   messages         Message[]         @relation("MessageTicket")
   activities       Activity[]        @relation("ActivityTicket")
+  feedback         Feedback?
 
   @@unique([workspaceId, ref])
   @@unique([workspaceId, requesterId, id])
@@ -64,4 +65,21 @@ model Activity {
   ticket        Ticket     @relation("ActivityTicket", fields: [workspaceId, ticketId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([ticketId, createdAt, id])
+}
+
+model Feedback {
+  id                String    @id @default(uuid()) @db.Uuid
+  workspaceId       String    @db.Uuid
+  ticketId          String    @db.Uuid
+  requesterMemberId String    @db.Uuid
+  stars             Int
+  comment           String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ticket            Ticket    @relation(fields: [workspaceId, ticketId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  requester         Member    @relation("FeedbackRequester", fields: [workspaceId, requesterMemberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([ticketId])
+  @@unique([workspaceId, ticketId])
+  @@index([workspaceId, createdAt])
 }

@@ -3,7 +3,12 @@ import { auth } from "../../middleware/checkAuth.js";
 import { validedRequest } from "../../middleware/validedRequest.js";
 import { Role } from "../../../generated/prisma/enums.js";
 import { TicketController } from "./ticket.controller.js";
-import { CreateTicketSchema, UpdateTicketStatusSchema } from "./ticket.validation.js";
+import {
+  CreateFeedbackSchema,
+  CreateMessageSchema,
+  CreateTicketSchema,
+  UpdateTicketStatusSchema,
+} from "./ticket.validation.js";
 
 const router = Router();
 
@@ -31,6 +36,20 @@ router.patch(
   auth(Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
   validedRequest(UpdateTicketStatusSchema),
   TicketController.updateTicketStatus,
+);
+
+router.post(
+  "/workspace/:workspaceId/:ticketId/messages",
+  auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
+  validedRequest(CreateMessageSchema),
+  TicketController.createMessage,
+);
+
+router.post(
+  "/:ticketId/feedback",
+  auth(Role.CUSTOMER),
+  validedRequest(CreateFeedbackSchema),
+  TicketController.createFeedback,
 );
 
 export const TicketRoutes = router;
