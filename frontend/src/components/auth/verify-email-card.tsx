@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useVerifyEmail } from "@/hooks/use-auth";
-import { DEMO_OTP, USE_MOCK_API } from "@/lib/auth-api";
+import { DEMO_OTP, USE_MOCK_AUTH } from "@/lib/auth-api";
 
 const schema = z.object({
   otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
@@ -104,7 +104,7 @@ export function VerifyEmailCard() {
             {verify.isPending ? "Verifying…" : "Verify and continue"}
           </Button>
 
-          {USE_MOCK_API && (
+          {USE_MOCK_AUTH && (
             <p className="text-sm text-muted-foreground">
               <strong className="text-foreground">Demo mode:</strong> the code is {DEMO_OTP}.
             </p>

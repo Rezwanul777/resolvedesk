@@ -18,7 +18,7 @@ import {
   DEMO_ADMIN_CREDENTIALS,
   DEMO_CREDENTIALS,
   DEMO_MANAGER_CREDENTIALS,
-  USE_MOCK_API,
+  USE_MOCK_AUTH,
 } from "@/lib/auth-api";
 
 const schema = z.object({
@@ -121,7 +121,7 @@ export function SignInForm() {
         </CardContent>
       </Card>
 
-      {USE_MOCK_API && (
+      {USE_MOCK_AUTH && (
         <div className="flex flex-col gap-2 rounded-md border border-dashed border-input bg-background p-3 text-sm text-muted-foreground">
           <strong className="text-foreground">Demo accounts (password123)</strong>
           {[

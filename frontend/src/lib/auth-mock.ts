@@ -4,7 +4,7 @@
  * Everything here runs in the browser and stores data in localStorage so the
  * screens work without a backend. It is NOT secure: passwords are stored in
  * plain text. Never use a real password with it. It is switched on by
- * NEXT_PUBLIC_USE_MOCK_API (see src/lib/auth-api.ts).
+ * NEXT_PUBLIC_USE_MOCK_AUTH (see src/lib/auth-api.ts).
  */
 import { ApiError } from "@/lib/api-client";
 import type { SignInInput, SignUpInput, User, VerifyEmailInput } from "@/types/auth";

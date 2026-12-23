@@ -1,9 +1,10 @@
 /**
- * MOCK WORKSPACE API (frontend only). Stored in localStorage, like auth-mock.ts.
+ * MOCK WORKSPACE API (frontend only). Workspace data is stored in localStorage.
  * Switched on by NEXT_PUBLIC_USE_MOCK_API (see src/lib/workspaces-api.ts).
  */
 import { ApiError } from "@/lib/api-client";
-import { findMockUserByEmail, getCurrentUser } from "@/lib/auth-mock";
+import { findMockUserByEmail } from "@/lib/auth-mock";
+import type { User } from "@/types/auth";
 import type {
   AdminCreateWorkspaceInput,
   AdminWorkspace,
@@ -62,14 +63,13 @@ function writeDb(db: Db) {
   window.localStorage.setItem(DB_KEY, JSON.stringify(db));
 }
 
-async function requireUser() {
-  const user = await getCurrentUser();
+function requireUser(user: User | null | undefined) {
   if (!user) throw new ApiError("You are not logged in. Please log in first.", { status: 401 });
   return user;
 }
 
-async function requireAdmin() {
-  const user = await requireUser();
+function requireAdmin(currentUser: User | null | undefined) {
+  const user = requireUser(currentUser);
   if (user.role !== "ADMIN") {
     throw new ApiError("Forbidden. You don't have permission to access this resource.", {
       status: 403,
@@ -100,9 +100,9 @@ function makeWorkspace(input: CreateWorkspaceInput): Workspace {
 }
 
 /** GET /workspaces/mine */
-export async function getMyWorkspaces(): Promise<Membership[]> {
+export async function getMyWorkspaces(currentUser: User | null | undefined): Promise<Membership[]> {
   await wait(300);
-  const user = await requireUser();
+  const user = requireUser(currentUser);
   const db = readDb();
   const mine = db.members.filter(
     (m) => m.userId === user.id || (m.invitedEmail && m.invitedEmail === user.email),
@@ -121,9 +121,12 @@ export async function isSlugAvailable(slug: string): Promise<boolean> {
 }
 
 /** POST /workspaces  (the caller becomes the Manager) */
-export async function createWorkspace(input: CreateWorkspaceInput): Promise<Workspace> {
+export async function createWorkspace(
+  input: CreateWorkspaceInput,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
   await wait();
-  const user = await requireUser();
+  const user = requireUser(currentUser);
   const db = readDb();
   checkSlug(db, input.slug);
   const workspace = makeWorkspace(input);
@@ -149,9 +152,11 @@ export async function getPublicWorkspace(slug: string): Promise<PublicWorkspace>
 }
 
 /** GET /admin/workspaces  (super admin only) */
-export async function getAdminWorkspaces(): Promise<AdminWorkspace[]> {
+export async function getAdminWorkspaces(
+  currentUser: User | null | undefined,
+): Promise<AdminWorkspace[]> {
   await wait(300);
-  await requireAdmin();
+  requireAdmin(currentUser);
   const db = readDb();
   return db.workspaces
     .map((workspace) => {
@@ -188,9 +193,12 @@ function findUserById(id: string) {
 }
 
 /** POST /admin/workspaces  (super admin chooses the Manager by email) */
-export async function adminCreateWorkspace(input: AdminCreateWorkspaceInput): Promise<Workspace> {
+export async function adminCreateWorkspace(
+  input: AdminCreateWorkspaceInput,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
   await wait();
-  await requireAdmin();
+  requireAdmin(currentUser);
   const db = readDb();
   checkSlug(db, input.slug);
   const email = input.managerEmail.trim().toLowerCase();
@@ -209,9 +217,13 @@ export async function adminCreateWorkspace(input: AdminCreateWorkspaceInput): Pr
 }
 
 /** PATCH /admin/workspaces/:id/status */
-export async function setWorkspaceStatus(id: string, status: WorkspaceStatus): Promise<Workspace> {
+export async function setWorkspaceStatus(
+  id: string,
+  status: WorkspaceStatus,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
   await wait(400);
-  await requireAdmin();
+  requireAdmin(currentUser);
   const db = readDb();
   const workspace = db.workspaces.find((w) => w.id === id);
   if (!workspace) throw new ApiError("Business not found.", { status: 404 });

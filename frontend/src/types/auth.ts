@@ -3,7 +3,7 @@
  *   CUSTOMER / AGENT / MANAGER  the three roles for businesses that use ResolveDesk
  *   ADMIN                       ResolveDesk's own super admin (platform level)
  */
-export type Role = "CUSTOMER" | "AGENT" | "MANAGER" | "ADMIN";
+export type Role = "CUSTOMER" | "AGENT" | "MANAGER" | "WORKSPACE_ADMIN" | "ADMIN";
 
 /** What GET /auth/me returns (the backend leaves the password out). */
 export type User = {
