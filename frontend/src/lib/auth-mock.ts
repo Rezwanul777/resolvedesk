@@ -28,9 +28,39 @@ const DEMO_USER: StoredUser = {
   emailVerified: true,
 };
 
+// A demo business owner (Manager of the demo business "Northwind Store").
+const DEMO_MANAGER: StoredUser = {
+  id: "demo-sam",
+  name: "Sam Okafor",
+  email: "sam@example.com",
+  password: "password123",
+  role: "CUSTOMER",
+  emailVerified: true,
+};
+
+// ResolveDesk's own super admin.
+const DEMO_ADMIN: StoredUser = {
+  id: "demo-admin",
+  name: "Platform Admin",
+  email: "admin@resolvedesk.test",
+  password: "password123",
+  role: "ADMIN",
+  emailVerified: true,
+};
+
+const DEMO_USERS = [DEMO_USER, DEMO_MANAGER, DEMO_ADMIN];
+
 export const DEMO_CREDENTIALS = {
   email: DEMO_USER.email,
   password: DEMO_USER.password,
+};
+export const DEMO_MANAGER_CREDENTIALS = {
+  email: DEMO_MANAGER.email,
+  password: DEMO_MANAGER.password,
+};
+export const DEMO_ADMIN_CREDENTIALS = {
+  email: DEMO_ADMIN.email,
+  password: DEMO_ADMIN.password,
 };
 
 const wait = (ms = 700) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -39,10 +69,17 @@ function readUsers(): StoredUser[] {
   try {
     const raw = window.localStorage.getItem(USERS_KEY);
     const users: StoredUser[] = raw ? JSON.parse(raw) : [];
-    return users.some((u) => u.email === DEMO_USER.email) ? users : [DEMO_USER, ...users];
+    const missing = DEMO_USERS.filter((d) => !users.some((u) => u.email === d.email));
+    return [...missing, ...users];
   } catch {
-    return [DEMO_USER];
+    return [...DEMO_USERS];
   }
+}
+
+/** Used by the other mock files to look people up by email. */
+export function findMockUserByEmail(email: string): User | null {
+  const found = readUsers().find((u) => u.email === email.trim().toLowerCase());
+  return found ? toUser(found) : null;
 }
 
 function toUser(stored: StoredUser): User {
