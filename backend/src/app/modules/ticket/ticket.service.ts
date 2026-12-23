@@ -3,7 +3,8 @@ import type { RequestUser } from "../../middleware/checkAuth.js";
 import { prisma } from "../../lib/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { AppError } from "../../utils/app-error.js";
-import { Priority, Role, TicketStatus } from "../../../generated/prisma/enums.js";
+import { Priority, Role, TicketStatus, Visibility } from "../../../generated/prisma/enums.js";
+import { attachUploads } from "../attachments/attachment.service.js";
 
 interface CreateTicketInput {
   workspaceId: string;
@@ -12,6 +13,7 @@ interface CreateTicketInput {
   categoryId?: string;
   teamId?: string;
   priority?: Priority;
+  attachmentUploadIds: string[];
 }
 
 interface PageInput {
@@ -119,7 +121,7 @@ const createTicket = async (user: RequestUser, input: CreateTicketInput) => {
       },
     });
 
-    await tx.message.create({
+    const message = await tx.message.create({
       data: {
         workspaceId: input.workspaceId,
         ticketId: ticket.id,
@@ -128,6 +130,12 @@ const createTicket = async (user: RequestUser, input: CreateTicketInput) => {
         isInitial: true,
         clientMessageId: crypto.randomUUID(),
       },
+    });
+    await attachUploads(tx, {
+      workspaceId: input.workspaceId,
+      memberId: member.id,
+      messageId: message.id,
+      uploadIds: input.attachmentUploadIds,
     });
 
     await tx.activity.create({
@@ -196,7 +204,15 @@ const getTicket = async (user: RequestUser, workspaceId: string, ticketId: strin
       category: { select: { id: true, name: true } },
       requester: { select: { id: true, user: { select: { id: true, name: true, email: true } } } },
       owner: { include: { member: { select: { id: true, user: { select: { id: true, name: true, email: true } } } } } },
-      messages: { orderBy: { createdAt: "asc" } },
+      messages: {
+        where: user.role === Role.CUSTOMER ? { visibility: Visibility.PUBLIC } : undefined,
+        orderBy: { createdAt: "asc" },
+        include: {
+          attachments: {
+            select: { id: true, fileName: true, contentType: true, byteSize: true, createdAt: true },
+          },
+        },
+      },
       activities: { orderBy: { createdAt: "asc" } },
     },
   });

@@ -7,12 +7,14 @@ import { closeRedis, connectRedis } from "./app/lib/redis.js";
 import { prisma } from "./app/lib/prisma.js";
 import { logger } from "./app/lib/logger.js";
 import { seedAdmin } from "./app/utils/seed.js";
+import { cleanupExpiredStagingAttachments } from "./app/modules/attachments/attachment.service.js";
 
 async function main(): Promise<void> {
   const config = loadEnv();
   const database = createDatabase(config.DATABASE_URL);
   const server = createServer(createApp({ config, database }));
   let shuttingDown = false;
+  let cleanupTimer: NodeJS.Timeout | undefined;
 
   async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return;
@@ -23,6 +25,7 @@ async function main(): Promise<void> {
       logger.error("shutdown_timeout");
       process.exit(1);
     }, 8_000).unref();
+    if (cleanupTimer) clearInterval(cleanupTimer);
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -55,6 +58,13 @@ async function main(): Promise<void> {
 
     await once(server.listen(config.PORT, config.HOST), "listening");
     console.log(`Server is running on port ${config.PORT}.`);
+    cleanupTimer = setInterval(() => {
+      void cleanupExpiredStagingAttachments().catch((error: unknown) => {
+        logger.error("expired_attachment_cleanup_failed", {
+          errorType: error instanceof Error ? error.name : typeof error,
+        });
+      });
+    }, 5 * 60 * 1000).unref();
   } catch (error) {
     await database.close();
     await Promise.all([prisma.$disconnect(), closeRedis()]);

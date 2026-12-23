@@ -5,6 +5,9 @@ model Workspace {
   timeZone      String       @default("Asia/Dhaka")
   portalEnabled Boolean      @default(false)
   ticketCounter Int          @default(0)
+  csatSum       Int          @default(0)
+  csatCount     Int          @default(0)
+  csatAverage   Float        @default(0)
   createdAt     DateTime     @default(now()) @db.Timestamptz(3)
   defaultTeamId String?      @db.Uuid
   defaultTeam   Team?        @relation("DefaultQueue", fields: [id, defaultTeamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
@@ -14,6 +17,12 @@ model Workspace {
   invitations   Invitation[] @relation("InvitationWorkspace")
   tickets       Ticket[]     @relation("TicketWorkspace")
   slaPolicies   SLAPolicy[]  @relation("SLAPolicyWorkspace")
+  attachments   Attachment[] @relation("AttachmentWorkspace")
+  savedReplies  SavedReply[]
+  articles      Article[]
+  feedback      Feedback[]
+  mentions      Mention[]
+  notifications Notification[]
 
   @@unique([id, defaultTeamId])
 }
@@ -34,6 +43,13 @@ model Member {
   messages           Message[]             @relation("MessageAuthor")
   submissions        TicketSubmission[]    @relation("TicketSubmissionRequester")
   escalationSettings EscalationRecipient[] @relation("EscalationRecipientMember")
+  uploadedAttachments Attachment[]           @relation("AttachmentUploader")
+  savedReplies        SavedReply[]           @relation("SavedReplyOwner")
+  articlesCreated     Article[]              @relation("ArticleCreator")
+  articleVersions     ArticleVersion[]       @relation("ArticleVersionAuthor")
+  feedback            Feedback[]             @relation("FeedbackRequester")
+  mentions            Mention[]
+  notifications       Notification[]         @relation("NotificationRecipient")
 
   @@unique([workspaceId, userId])
   @@unique([workspaceId, id])
