@@ -1,6 +1,7 @@
 import { request } from "@/lib/api-client";
 import { USE_MOCK_API } from "@/lib/auth-api";
 import * as mock from "@/lib/workspaces-mock";
+import type { User } from "@/types/auth";
 import type {
   AdminCreateWorkspaceInput,
   AdminWorkspace,
@@ -26,8 +27,8 @@ import type {
  *   POST  /admin/workspaces                 -> { data: Workspace }         ADMIN only
  *   PATCH /admin/workspaces/:id/status      -> { data: Workspace }         ADMIN only
  */
-export async function getMyWorkspaces(): Promise<Membership[]> {
-  if (USE_MOCK_API) return mock.getMyWorkspaces();
+export async function getMyWorkspaces(currentUser: User | null | undefined): Promise<Membership[]> {
+  if (USE_MOCK_API) return mock.getMyWorkspaces(currentUser);
   return request<Membership[]>("/workspaces/mine");
 }
 
@@ -39,8 +40,11 @@ export async function isSlugAvailable(slug: string): Promise<boolean> {
   return res.available;
 }
 
-export async function createWorkspace(input: CreateWorkspaceInput): Promise<Workspace> {
-  if (USE_MOCK_API) return mock.createWorkspace(input);
+export async function createWorkspace(
+  input: CreateWorkspaceInput,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
+  if (USE_MOCK_API) return mock.createWorkspace(input, currentUser);
   return request<Workspace>("/workspaces", { method: "POST", body: input });
 }
 
@@ -49,18 +53,27 @@ export async function getPublicWorkspace(slug: string): Promise<PublicWorkspace>
   return request<PublicWorkspace>(`/public/workspaces/${encodeURIComponent(slug)}`);
 }
 
-export async function getAdminWorkspaces(): Promise<AdminWorkspace[]> {
-  if (USE_MOCK_API) return mock.getAdminWorkspaces();
+export async function getAdminWorkspaces(
+  currentUser: User | null | undefined,
+): Promise<AdminWorkspace[]> {
+  if (USE_MOCK_API) return mock.getAdminWorkspaces(currentUser);
   return request<AdminWorkspace[]>("/admin/workspaces");
 }
 
-export async function adminCreateWorkspace(input: AdminCreateWorkspaceInput): Promise<Workspace> {
-  if (USE_MOCK_API) return mock.adminCreateWorkspace(input);
+export async function adminCreateWorkspace(
+  input: AdminCreateWorkspaceInput,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
+  if (USE_MOCK_API) return mock.adminCreateWorkspace(input, currentUser);
   return request<Workspace>("/admin/workspaces", { method: "POST", body: input });
 }
 
-export async function setWorkspaceStatus(id: string, status: WorkspaceStatus): Promise<Workspace> {
-  if (USE_MOCK_API) return mock.setWorkspaceStatus(id, status);
+export async function setWorkspaceStatus(
+  id: string,
+  status: WorkspaceStatus,
+  currentUser: User | null | undefined,
+): Promise<Workspace> {
+  if (USE_MOCK_API) return mock.setWorkspaceStatus(id, status, currentUser);
   return request<Workspace>(`/admin/workspaces/${encodeURIComponent(id)}/status`, {
     method: "PATCH",
     body: { status },

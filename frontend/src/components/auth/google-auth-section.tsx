@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useGoogleSignIn } from "@/hooks/use-auth";
-import { USE_MOCK_API } from "@/lib/auth-api";
+import { USE_MOCK_AUTH } from "@/lib/auth-api";
 
 function GoogleLogo() {
   return (
@@ -134,7 +134,7 @@ export function GoogleAuthSection() {
         </p>
       )}
 
-      {USE_MOCK_API ? (
+      {USE_MOCK_AUTH ? (
         <Button
           type="button"
           variant="outline"
