@@ -14,6 +14,7 @@ import type {
   TicketDetail,
   TicketListQuery,
   TicketMessage,
+  Priority,
   TicketStatus,
   TicketSummary,
 } from "@/types/ticket";
@@ -30,6 +31,9 @@ type StoredTicket = {
   createdAt: string;
   lastActivityAt: string;
   version: number;
+  /** Set by staff. Until then it follows the customer's suggestion (or Medium). */
+  priority?: Priority;
+  assigneeId?: string | null;
 };
 
 type StoredMessage = {
@@ -42,7 +46,11 @@ type StoredMessage = {
   isStaff: boolean;
   authorUserId: string | null;
   clientMessageId: string;
+  /** Missing means PUBLIC. INTERNAL notes are never shown to customers. */
+  visibility?: "PUBLIC" | "INTERNAL";
 };
+
+export type StoredActivity = { id: string; ticketId: string; text: string; createdAt: string };
 
 type Db = {
   tickets: StoredTicket[];
@@ -50,6 +58,8 @@ type Db = {
   counters: Record<string, number>;
   /** submission key -> ticket id */
   submissions: Record<string, string>;
+  /** "Status changed", "Assigned to ..." and so on. Staff only. */
+  activities?: StoredActivity[];
 };
 
 const DB_KEY = "resolvedesk.tickets";
@@ -72,7 +82,35 @@ const SEED: Db = {
       subject: "Order 5821 says delivered but I have not received it",
       status: "WAITING_FOR_CUSTOMER", requestedUrgency: "MEDIUM", categoryId: "cat-delivery",
       requesterId: "demo-maya", createdAt: "2026-12-21T09:00:00.000Z",
-      lastActivityAt: "2026-12-21T11:20:00.000Z", version: 3,
+      lastActivityAt: "2026-12-21T11:20:00.000Z", version: 3, assigneeId: "demo-priya",
+    },
+    {
+      id: "t-40", workspaceId: NORTHWIND, ref: "NORTHWIND-00040",
+      subject: "I was charged twice for order 5790",
+      status: "OPEN", requestedUrgency: "HIGH", categoryId: "cat-payment",
+      requesterId: "demo-omar", createdAt: "2026-12-22T08:10:00.000Z",
+      lastActivityAt: "2026-12-22T08:10:00.000Z", version: 1, assigneeId: null,
+    },
+    {
+      id: "t-39", workspaceId: NORTHWIND, ref: "NORTHWIND-00039",
+      subject: "Wrong item in my parcel",
+      status: "IN_PROGRESS", requestedUrgency: "MEDIUM", categoryId: "cat-delivery",
+      requesterId: "demo-lina", createdAt: "2026-12-20T13:00:00.000Z",
+      lastActivityAt: "2026-12-22T09:30:00.000Z", version: 3, assigneeId: "demo-priya",
+    },
+    {
+      id: "t-37", workspaceId: NORTHWIND, ref: "NORTHWIND-00037",
+      subject: "How do I change the email on my account?",
+      status: "OPEN", requestedUrgency: "LOW", categoryId: "cat-account",
+      requesterId: "demo-omar", createdAt: "2026-12-19T10:45:00.000Z",
+      lastActivityAt: "2026-12-19T10:45:00.000Z", version: 1, assigneeId: null,
+    },
+    {
+      id: "t-35", workspaceId: NORTHWIND, ref: "NORTHWIND-00035",
+      subject: "My refund has not arrived after 10 days",
+      status: "WAITING_FOR_CUSTOMER", requestedUrgency: "URGENT", categoryId: "cat-payment",
+      requesterId: "demo-lina", createdAt: "2026-12-12T09:15:00.000Z",
+      lastActivityAt: "2026-12-18T16:00:00.000Z", version: 4, assigneeId: "demo-sam", priority: "URGENT",
     },
     {
       id: "t-38", workspaceId: NORTHWIND, ref: "NORTHWIND-00038",
@@ -92,6 +130,14 @@ const SEED: Db = {
   messages: [
     { id: "m-41-1", ticketId: "t-41", body: "My order 5821 says delivered, but I have not received it.", createdAt: "2026-12-21T09:00:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-41-1" },
     { id: "m-41-2", ticketId: "t-41", body: "Hi Maya, could you confirm the delivery date shown in tracking for order 5821? I will use that to check the delivery record.", createdAt: "2026-12-21T11:20:00.000Z", isInitial: false, authorName: "Priya (Support)", isStaff: true, authorUserId: null, clientMessageId: "seed-41-2" },
+    { id: "m-40-1", ticketId: "t-40", body: "My card was charged twice for order 5790. Both charges show on my statement.", createdAt: "2026-12-22T08:10:00.000Z", isInitial: true, authorName: "Omar K.", isStaff: false, authorUserId: "demo-omar", clientMessageId: "seed-40-1" },
+    { id: "m-39-1", ticketId: "t-39", body: "I ordered a blue kettle but received a toaster.", createdAt: "2026-12-20T13:00:00.000Z", isInitial: true, authorName: "Lina S.", isStaff: false, authorUserId: "demo-lina", clientMessageId: "seed-39-1" },
+    { id: "m-39-2", ticketId: "t-39", body: "Sorry about that, Lina. Could you send a photo of the label on the box?", createdAt: "2026-12-21T09:00:00.000Z", isInitial: false, authorName: "Priya Nair", isStaff: true, authorUserId: "demo-priya", clientMessageId: "seed-39-2" },
+    { id: "m-39-3", ticketId: "t-39", body: "Here is the label: SKU TK-220.", createdAt: "2026-12-22T09:30:00.000Z", isInitial: false, authorName: "Lina S.", isStaff: false, authorUserId: "demo-lina", clientMessageId: "seed-39-3" },
+    { id: "m-39-n", ticketId: "t-39", body: "SKU TK-220 is the toaster. Warehouse picked the wrong bin. Check with logistics before promising a replacement date.", createdAt: "2026-12-22T09:40:00.000Z", isInitial: false, authorName: "Priya Nair", isStaff: true, authorUserId: "demo-priya", clientMessageId: "seed-39-n", visibility: "INTERNAL" },
+    { id: "m-37-1", ticketId: "t-37", body: "How do I change the email on my account?", createdAt: "2026-12-19T10:45:00.000Z", isInitial: true, authorName: "Omar K.", isStaff: false, authorUserId: "demo-omar", clientMessageId: "seed-37-1" },
+    { id: "m-35-1", ticketId: "t-35", body: "I returned my order 10 days ago and the refund has not arrived.", createdAt: "2026-12-12T09:15:00.000Z", isInitial: true, authorName: "Lina S.", isStaff: false, authorUserId: "demo-lina", clientMessageId: "seed-35-1" },
+    { id: "m-35-2", ticketId: "t-35", body: "Thanks Lina. Could you share the return tracking number so we can confirm we received it?", createdAt: "2026-12-18T16:00:00.000Z", isInitial: false, authorName: "Sam Okafor", isStaff: true, authorUserId: "demo-sam", clientMessageId: "seed-35-2" },
     { id: "m-38-1", ticketId: "t-38", body: "Where can I download last month's invoice?", createdAt: "2026-12-14T08:30:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-38-1" },
     { id: "m-38-2", ticketId: "t-38", body: "You can find it under Account, then Billing. I have also emailed you a copy. Let us know if it is missing.", createdAt: "2026-12-14T10:05:00.000Z", isInitial: false, authorName: "Karim (Support)", isStaff: true, authorUserId: null, clientMessageId: "seed-38-2" },
     { id: "m-30-1", ticketId: "t-30", body: "Please update my shipping address to 12 Lake Road.", createdAt: "2026-12-02T15:00:00.000Z", isInitial: true, authorName: "Maya R.", isStaff: false, authorUserId: "demo-maya", clientMessageId: "seed-30-1" },
@@ -99,28 +145,39 @@ const SEED: Db = {
   ],
 };
 
-function readDb(): Db {
+export function readDb(): Db {
   try {
     const raw = window.localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw) as Db;
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      // Data saved by an earlier step lacks the newer demo tickets: add them.
+      for (const t of SEED.tickets) {
+        if (!db.tickets.some((x) => x.id === t.id)) db.tickets.push(structuredClone(t));
+      }
+      for (const m of SEED.messages) {
+        if (!db.messages.some((x) => x.id === m.id)) db.messages.push(structuredClone(m));
+      }
+      db.activities ??= [];
+      return db;
+    }
   } catch {
     /* fall through to the seed */
   }
   return structuredClone(SEED);
 }
 
-function writeDb(db: Db) {
+export function writeDb(db: Db) {
   window.localStorage.setItem(DB_KEY, JSON.stringify(db));
 }
 
-async function requireUser() {
+export async function requireUser() {
   const user = await getCurrentUser();
   if (!user) throw new ApiError("You are not logged in. Please log in first.", { status: 401 });
   return user;
 }
 
 /** The real backend creates a default team and category with every business. */
-function categoriesFor(workspaceId: string): Category[] {
+export function categoriesFor(workspaceId: string): Category[] {
   if (workspaceId === NORTHWIND) return SEED_CATEGORIES;
   return [
     { id: `cat-general-${workspaceId}`, name: "General" },
@@ -256,7 +313,7 @@ export async function getTicket(workspaceId: string, ticketId: string): Promise<
   const db = readDb();
   const ticket = ownTicket(db, workspaceId, ticketId, user.id);
   const messages = db.messages
-    .filter((m) => m.ticketId === ticket.id)
+    .filter((m) => m.ticketId === ticket.id && m.visibility !== "INTERNAL")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(toMessage);
   return { ...toSummary(ticket), version: ticket.version, messages };

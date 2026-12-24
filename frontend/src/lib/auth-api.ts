@@ -9,6 +9,7 @@ import type { SignInInput, SignUpInput, User, VerifyEmailInput } from "@/types/a
 export const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
 export const DEMO_CREDENTIALS = mock.DEMO_CREDENTIALS;
 export const DEMO_MANAGER_CREDENTIALS = mock.DEMO_MANAGER_CREDENTIALS;
+export const DEMO_AGENT_CREDENTIALS = mock.DEMO_AGENT_CREDENTIALS;
 export const DEMO_ADMIN_CREDENTIALS = mock.DEMO_ADMIN_CREDENTIALS;
 export const DEMO_OTP = mock.DEMO_OTP;
 

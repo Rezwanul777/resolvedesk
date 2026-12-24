@@ -3,7 +3,7 @@
  * Switched on by NEXT_PUBLIC_USE_MOCK_API (see src/lib/workspaces-api.ts).
  */
 import { ApiError } from "@/lib/api-client";
-import { findMockUserByEmail, getCurrentUser } from "@/lib/auth-mock";
+import { findMockUserByEmail, findMockUserById, getCurrentUser } from "@/lib/auth-mock";
 import type {
   AdminCreateWorkspaceInput,
   AdminWorkspace,
@@ -45,13 +45,25 @@ const SEED: Db = {
   members: [
     { workspaceId: "ws-northwind", userId: "demo-sam", invitedEmail: null, roles: ["MANAGER"] },
     { workspaceId: "ws-northwind", userId: "demo-maya", invitedEmail: null, roles: ["CUSTOMER"] },
+    { workspaceId: "ws-northwind", userId: "demo-priya", invitedEmail: null, roles: ["AGENT"] },
+    { workspaceId: "ws-northwind", userId: "demo-omar", invitedEmail: null, roles: ["CUSTOMER"] },
+    { workspaceId: "ws-northwind", userId: "demo-lina", invitedEmail: null, roles: ["CUSTOMER"] },
   ],
 };
 
 function readDb(): Db {
   try {
     const raw = window.localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw) as Db;
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      // Data saved by an earlier step lacks the newer demo people: add them.
+      for (const seed of SEED.members) {
+        if (!db.members.some((m) => m.workspaceId === seed.workspaceId && m.userId === seed.userId)) {
+          db.members.push(structuredClone(seed));
+        }
+      }
+      return db;
+    }
   } catch {
     /* fall through to the seed */
   }
@@ -234,4 +246,21 @@ export function ensureCustomerMembership(workspaceId: string, userId: string) {
   if (db.members.some((m) => m.workspaceId === workspaceId && m.userId === userId)) return;
   db.members.push({ workspaceId, userId, invitedEmail: null, roles: ["CUSTOMER"] });
   writeDb(db);
+}
+
+export type StaffMember = { id: string; name: string; roles: WorkspaceRole[] };
+
+/** The people who can work tickets in a business (agents and managers). */
+export function getStaffMembers(workspaceId: string): StaffMember[] {
+  return readDb().members.flatMap((m) => {
+    if (m.workspaceId !== workspaceId || !m.userId) return [];
+    if (!m.roles.includes("AGENT") && !m.roles.includes("MANAGER")) return [];
+    const user = findMockUserById(m.userId);
+    return user ? [{ id: user.id, name: user.name, roles: m.roles }] : [];
+  });
+}
+
+/** True when the person is an agent or manager of the business. */
+export function isStaffOf(workspaceId: string, userId: string): boolean {
+  return getStaffMembers(workspaceId).some((m) => m.id === userId);
 }
