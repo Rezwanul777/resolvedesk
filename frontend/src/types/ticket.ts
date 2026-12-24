@@ -26,6 +26,21 @@ export const URGENCY_OPTIONS: { value: Priority; label: string }[] = [
   { value: "URGENT", label: "Urgent: my whole business is affected" },
 ];
 
+/** The same status seen by the support team. */
+export const STAFF_STATUS_LABEL: Record<TicketStatus, string> = {
+  ...STATUS_LABEL,
+  WAITING_FOR_CUSTOMER: "Waiting for customer",
+};
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  URGENT: "Urgent",
+};
+
+export const PRIORITY_ORDER: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+
 export type Category = { id: string; name: string };
 
 /** One row of My Tickets. This is the customer's view: no deadlines, owners or notes. */
