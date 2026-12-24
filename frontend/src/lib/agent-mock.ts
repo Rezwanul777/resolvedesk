@@ -16,6 +16,7 @@ import {
   writeDb,
   type StoredActivity,
 } from "@/lib/tickets-mock";
+import { readConfig } from "@/lib/manager-store";
 import { findMockUserById } from "@/lib/auth-mock";
 import { getStaffMembers, isStaffOf } from "@/lib/workspaces-mock";
 import {
@@ -268,27 +269,10 @@ export async function getStaff(workspaceId: string): Promise<StaffMember[]> {
   return getStaffMembers(workspaceId);
 }
 
-const SAVED_REPLIES: SavedReply[] = [
-  {
-    id: "sr-order",
-    title: "Ask for the order number",
-    body: "Hi, thanks for getting in touch. Could you send me your order number so I can look into this for you?",
-  },
-  {
-    id: "sr-refund",
-    title: "Refund timeline",
-    body: "We have started your refund. It usually appears on your statement within 5 to 7 working days. If it has not arrived after that, reply here and we will chase it.",
-  },
-  {
-    id: "sr-resolved",
-    title: "Check if it is solved",
-    body: "I believe this is sorted now. Please reply if anything is still wrong. Otherwise we will close this request in a few days.",
-  },
-];
 
 /** GET /workspaces/:wid/saved-replies  (managed by the manager in a later step) */
 export async function getSavedReplies(workspaceId: string): Promise<SavedReply[]> {
   await wait(200);
   await requireStaff(workspaceId);
-  return SAVED_REPLIES;
+  return readConfig(workspaceId).savedReplies;
 }

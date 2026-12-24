@@ -95,13 +95,20 @@ export function BusinessPortal({ slug }: { slug: string }) {
             <span>
               <strong>{isManager ? "You manage this business." : "You are on the support team."}</strong>{" "}
               Open the inbox to answer customers.
-              {isManager && " Teams, categories and deadlines are set up in a later step."}
+              {isManager && ""}
             </span>
-            <Button asChild>
-              <Link href={`/b/${slug}/agent`}>
-                <Inbox className="size-4" aria-hidden="true" /> Agent inbox
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              {isManager && (
+                <Button asChild variant="outline">
+                  <Link href={`/b/${slug}/manager`}>Manager area</Link>
+                </Button>
+              )}
+              <Button asChild>
+                <Link href={`/b/${slug}/agent`}>
+                  <Inbox className="size-4" aria-hidden="true" /> Agent inbox
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

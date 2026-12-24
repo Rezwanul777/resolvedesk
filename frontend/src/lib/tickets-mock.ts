@@ -5,6 +5,7 @@
  */
 import { ApiError } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/auth-mock";
+import { activeCategories, allCategories } from "@/lib/manager-store";
 import { ensureCustomerMembership, findWorkspaceById } from "@/lib/workspaces-mock";
 import type {
   Category,
@@ -66,12 +67,6 @@ const DB_KEY = "resolvedesk.tickets";
 const wait = (ms = 600) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const NORTHWIND = "ws-northwind";
-const SEED_CATEGORIES: Category[] = [
-  { id: "cat-delivery", name: "Delivery" },
-  { id: "cat-payment", name: "Payment" },
-  { id: "cat-account", name: "Account" },
-  { id: "cat-other", name: "Other" },
-];
 
 const SEED: Db = {
   counters: { [NORTHWIND]: 41 },
@@ -176,13 +171,9 @@ export async function requireUser() {
   return user;
 }
 
-/** The real backend creates a default team and category with every business. */
+/** Every category of a business, including hidden ones (to show names on old tickets). */
 export function categoriesFor(workspaceId: string): Category[] {
-  if (workspaceId === NORTHWIND) return SEED_CATEGORIES;
-  return [
-    { id: `cat-general-${workspaceId}`, name: "General" },
-    { id: `cat-other-${workspaceId}`, name: "Other" },
-  ];
+  return allCategories(workspaceId);
 }
 
 function toSummary(t: StoredTicket): TicketSummary {
@@ -220,7 +211,7 @@ function ownTicket(db: Db, workspaceId: string, ticketId: string, userId: string
 /** GET /workspaces/:workspaceId/categories */
 export async function getCategories(workspaceId: string): Promise<Category[]> {
   await wait(250);
-  return categoriesFor(workspaceId);
+  return activeCategories(workspaceId);
 }
 
 /** POST /tickets */
@@ -238,8 +229,8 @@ export async function createTicket(input: CreateTicketInput): Promise<TicketSumm
   const existing = existingId ? db.tickets.find((t) => t.id === existingId) : null;
   if (existing) return toSummary(existing);
 
-  const categories = categoriesFor(input.workspaceId);
-  const categoryId = input.categoryId ?? categories[0].id;
+  const categories = activeCategories(input.workspaceId);
+  const categoryId = input.categoryId ?? categories[0]?.id;
   if (!categories.some((c) => c.id === categoryId)) {
     throw new ApiError("Active category not found.", {
       status: 404,
