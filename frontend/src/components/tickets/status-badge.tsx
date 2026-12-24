@@ -1,5 +1,5 @@
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { STATUS_LABEL, type TicketStatus } from "@/types/ticket";
+import { STAFF_STATUS_LABEL, STATUS_LABEL, type TicketStatus } from "@/types/ticket";
 
 const variant: Record<TicketStatus, NonNullable<BadgeProps["variant"]>> = {
   OPEN: "info",
@@ -9,7 +9,17 @@ const variant: Record<TicketStatus, NonNullable<BadgeProps["variant"]>> = {
   CLOSED: "neutral",
 };
 
-/** The status as a word. The color only helps; the text carries the meaning. */
-export function StatusBadge({ status }: { status: TicketStatus }) {
-  return <Badge variant={variant[status]}>{STATUS_LABEL[status]}</Badge>;
+/**
+ * The status as a word. The color only helps; the text carries the meaning.
+ * Customers read "Waiting for you"; staff read "Waiting for customer".
+ */
+export function StatusBadge({
+  status,
+  audience = "customer",
+}: {
+  status: TicketStatus;
+  audience?: "customer" | "staff";
+}) {
+  const label = audience === "staff" ? STAFF_STATUS_LABEL : STATUS_LABEL;
+  return <Badge variant={variant[status]}>{label[status]}</Badge>;
 }

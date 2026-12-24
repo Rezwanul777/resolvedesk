@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LifeBuoy, ListChecks, SearchX } from "lucide-react";
+import { Inbox, LifeBuoy, ListChecks, SearchX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,6 +46,7 @@ export function BusinessPortal({ slug }: { slug: string }) {
 
   const membership = mine.data?.find((m) => m.workspace.slug === slug);
   const isManager = membership?.roles.includes("MANAGER");
+  const isStaff = isManager || membership?.roles.includes("AGENT");
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,11 +89,19 @@ export function BusinessPortal({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {isManager && (
+      {isStaff && (
         <Card>
-          <CardContent className="p-5 text-[15px] leading-relaxed">
-            <strong>You manage this business.</strong> Teams, categories and deadlines are set up
-            in a later step. For now this is the page your customers see.
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-[15px] leading-relaxed">
+            <span>
+              <strong>{isManager ? "You manage this business." : "You are on the support team."}</strong>{" "}
+              Open the inbox to answer customers.
+              {isManager && " Teams, categories and deadlines are set up in a later step."}
+            </span>
+            <Button asChild>
+              <Link href={`/b/${slug}/agent`}>
+                <Inbox className="size-4" aria-hidden="true" /> Agent inbox
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       )}

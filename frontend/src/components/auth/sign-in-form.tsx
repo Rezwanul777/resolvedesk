@@ -17,6 +17,7 @@ import { useCurrentUser, useSignIn } from "@/hooks/use-auth";
 import { safeNextPath, withNext } from "@/lib/next-path";
 import {
   DEMO_ADMIN_CREDENTIALS,
+  DEMO_AGENT_CREDENTIALS,
   DEMO_CREDENTIALS,
   DEMO_MANAGER_CREDENTIALS,
   USE_MOCK_API,
@@ -129,6 +130,7 @@ export function SignInForm() {
           {[
             { label: "Customer", creds: DEMO_CREDENTIALS },
             { label: "Business manager", creds: DEMO_MANAGER_CREDENTIALS },
+            { label: "Support agent", creds: DEMO_AGENT_CREDENTIALS },
             { label: "Platform admin", creds: DEMO_ADMIN_CREDENTIALS },
           ].map(({ label, creds }) => (
             <div key={label} className="flex flex-wrap items-center justify-between gap-2">
