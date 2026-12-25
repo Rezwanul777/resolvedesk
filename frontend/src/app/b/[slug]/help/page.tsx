@@ -1,7 +1,6 @@
 import { Suspense } from "react";
-
-import { HelpCenter } from "@/components/help/help-center";
 import { PageShell } from "@/components/ui/page-shell";
+import { HelpCenter } from "@/components/help/help-centre";
 
 
 async function Content({ params }: { params: Promise<{ slug: string }> }) {

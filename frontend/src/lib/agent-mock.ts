@@ -16,8 +16,9 @@ import {
   writeDb,
   type StoredActivity,
 } from "@/lib/tickets-mock";
-
+import { fakeUpload } from "@/lib/attachment";
 import { notify } from "@/lib/notify-store";
+import { findRelatedArticles } from "@/lib/articles-mock";
 import { readConfig } from "@/lib/manager-store";
 import { findMockUserById } from "@/lib/auth-mock";
 import { getStaffMembers, isStaffOf } from "@/lib/workspaces-mock";
@@ -32,8 +33,8 @@ import {
   type StaffTicketDetail,
   type StaffTicketSummary,
 } from "@/types/agent";
+import type { AiSuggestion, DeadlineClock, TicketDeadlines } from "@/types/ai";
 import { PRIORITY_ORDER, STAFF_STATUS_LABEL, type Paged, type Priority } from "@/types/ticket";
-import { fakeUpload } from "./attachment";
 
 const wait = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -152,6 +153,66 @@ export async function listStaffTickets(
   };
 }
 
+type DbTicket = Db["tickets"][number];
+
+/** Plain elapsed time. The real backend applies working hours (see docs/backend-contract.md). */
+function deadlinesFor(db: Db, ticket: DbTicket): TicketDeadlines {
+  const cfg = readConfig(ticket.workspaceId).deadlines;
+  const priority = (ticket.priority ?? ticket.requestedUrgency ?? "MEDIUM") as Priority;
+  const times = cfg.byPriority[priority];
+  const created = new Date(ticket.createdAt).getTime();
+  const firstDue = new Date(created + times.firstReplyMinutes * 60_000).toISOString();
+  const resolveDue = new Date(created + times.resolveMinutes * 60_000).toISOString();
+  const closed = ticket.status === "RESOLVED" || ticket.status === "CLOSED";
+
+  const firstReply = db.messages
+    .filter((m) => m.ticketId === ticket.id && m.isStaff && m.visibility !== "INTERNAL")
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+
+  const first: DeadlineClock = firstReply
+    ? { state: "DONE", dueAt: firstDue, doneAt: firstReply.createdAt, onTime: firstReply.createdAt <= firstDue }
+    : closed
+      ? { state: "STOPPED" }
+      : { state: "RUNNING", dueAt: firstDue };
+
+  const resolution: DeadlineClock = closed
+    ? { state: "DONE", dueAt: resolveDue, doneAt: ticket.lastActivityAt, onTime: ticket.lastActivityAt <= resolveDue }
+    : cfg.pauseWhileWaiting && ticket.status === "WAITING_FOR_CUSTOMER"
+      ? { state: "PAUSED", dueAt: resolveDue, reason: "Waiting for the customer" }
+      : { state: "RUNNING", dueAt: resolveDue };
+
+  return { firstReply: first, resolution };
+}
+
+/** POST /tickets/workspace/:wid/:id/ai-suggestion  (staff only; nothing is changed or sent) */
+export async function getAiSuggestion(workspaceId: string, ticketId: string): Promise<AiSuggestion> {
+  await wait(1400);
+  await requireStaff(workspaceId);
+  if (!readConfig(workspaceId).aiEnabled) {
+    throw new ApiError("AI suggestions are switched off for this business.", { status: 409, code: "AI_DISABLED" });
+  }
+  const db = readDb();
+  const ticket = findTicket(db, workspaceId, ticketId);
+  const customerMessages = db.messages
+    .filter((m) => m.ticketId === ticket.id && !m.isStaff)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const first = customerMessages[0]?.body ?? ticket.subject;
+  const latest = customerMessages[customerMessages.length - 1]?.body ?? first;
+  const requester = findMockUserById(ticket.requesterId)?.name.split(" ")[0] ?? "there";
+  const sentence = (first.split(/(?<=[.!?])\s/)[0] ?? first).slice(0, 160);
+  const urgent = /urgent|asap|immediately|broken|not working|charged twice|double charged/i.test(`${ticket.subject} ${latest}`);
+  return {
+    summary: `${customerMessages.length === 1 ? "The customer wrote once" : `The customer wrote ${customerMessages.length} times`}. They say: "${sentence}"`,
+    suggestedReply: `Hi ${requester},\n\nThanks for getting in touch about "${ticket.subject}". I am looking into this now and will update you shortly. Could you tell me your order number, so I can check it faster?\n\nKind regards`,
+    suggestedPriority: urgent ? "HIGH" : "MEDIUM",
+    priorityReason: urgent
+      ? "The message sounds urgent or mentions something broken or a double charge."
+      : "Nothing in the message suggests it cannot wait for the normal deadline.",
+    relatedArticles: findRelatedArticles(workspaceId, `${ticket.subject} ${first}`),
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 /** GET /tickets/workspace/:wid/:id  (staff view: includes internal notes and activity) */
 export async function getStaffTicket(workspaceId: string, ticketId: string): Promise<StaffTicketDetail> {
   await wait(400);
@@ -163,6 +224,8 @@ export async function getStaffTicket(workspaceId: string, ticketId: string): Pro
     requestedUrgency: (ticket.requestedUrgency as Priority | null) ?? null,
     version: ticket.version,
     rating: ticket.rating ?? null,
+    aiEnabled: readConfig(workspaceId).aiEnabled,
+    deadlines: deadlinesFor(db, ticket),
     messages: db.messages
       .filter((m) => m.ticketId === ticket.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

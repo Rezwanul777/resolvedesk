@@ -6,8 +6,13 @@
 import { ApiError } from "@/lib/api-client";
 import { categoriesFor, requireUser } from "@/lib/tickets-mock";
 import { getPublicWorkspace, isManagerOf } from "@/lib/workspaces-mock";
-import { ArticleDetail, ArticleStatus, ArticleSummary, ManagerArticle, SaveArticleInput } from "@/types/article";
-
+import type {
+  ArticleDetail,
+  ArticleStatus,
+  ArticleSummary,
+  ManagerArticle,
+  SaveArticleInput,
+} from "@/types/article";
 
 type Stored = {
   id: string;
@@ -175,4 +180,16 @@ export async function deleteArticle(workspaceId: string, id: string): Promise<vo
   await wait(400);
   await requireManager(workspaceId);
   writeAll(readAll().filter((a) => !(a.id === id && a.workspaceId === workspaceId)));
+}
+
+/** Staff-side lookup used by the AI suggestion: published articles that share words with the text. */
+export function findRelatedArticles(workspaceId: string, text: string, limit = 3): { id: string; title: string }[] {
+  const terms = new Set(words(text));
+  return readAll()
+    .filter((a) => a.workspaceId === workspaceId && a.status === "PUBLISHED")
+    .map((a) => ({ a, score: words(`${a.title} ${a.title} ${a.body}`).filter((w) => terms.has(w)).length }))
+    .filter((x) => x.score > 1)
+    .sort((x, y) => y.score - x.score)
+    .slice(0, limit)
+    .map((x) => ({ id: x.a.id, title: x.a.title }));
 }

@@ -6,6 +6,7 @@ import {
   changeStaffTicket,
   getSavedReplies,
   getStaff,
+  getAiSuggestion,
   getStaffTicket,
   listStaffTickets,
   sendStaffMessage,
@@ -69,4 +70,9 @@ export function useChangeStaffTicket() {
     mutationFn: changeStaffTicket,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
   });
+}
+
+/** Asks for an AI suggestion when the person presses the button. Nothing is stored or sent. */
+export function useAiSuggestion() {
+  return useMutation({ mutationFn: (v: { workspaceId: string; ticketId: string }) => getAiSuggestion(v.workspaceId, v.ticketId) });
 }

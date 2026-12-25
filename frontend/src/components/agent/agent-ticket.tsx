@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, EyeOff, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 
+import { AiPanel } from "@/components/agent/ai-panel";
+import { DeadlineCard } from "@/components/agent/deadline-card";
 import { AttachmentList, AttachmentPicker } from "@/components/tickets/attachments";
 import { Stars } from "@/components/tickets/rating-card";
 import { PriorityBadge } from "@/components/agent/priority-badge";
@@ -270,6 +272,18 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
         </div>
 
         <aside className="flex flex-col gap-4" aria-label="Ticket details">
+          <DeadlineCard deadlines={t.deadlines} />
+          {t.aiEnabled && (
+            <AiPanel
+              slug={slug}
+              workspaceId={workspaceId}
+              ticketId={ticketId}
+              onUseDraft={(text) => {
+                setMode("PUBLIC");
+                setValue("body", text, { shouldValidate: true });
+              }}
+            />
+          )}
           <Card>
             <CardContent className="flex flex-col gap-4 p-5">
               <div>

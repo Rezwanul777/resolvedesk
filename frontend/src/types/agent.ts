@@ -1,3 +1,4 @@
+import type { TicketDeadlines } from "@/types/ai";
 import type { Attachment } from "@/types/attachment";
 import type { Category, Priority, TicketRating, TicketStatus } from "@/types/ticket";
 
@@ -39,6 +40,9 @@ export type StaffTicketDetail = StaffTicketSummary & {
   messages: StaffMessage[];
   activity: ActivityEntry[];
   rating: TicketRating | null;
+  /** False when the Manager switched AI off for this business. */
+  aiEnabled: boolean;
+  deadlines: TicketDeadlines;
 };
 
 /** "all" = every ticket, "mine" = assigned to me, "unassigned" = nobody has it yet. */

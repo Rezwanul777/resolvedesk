@@ -12,6 +12,7 @@ import type {
   StaffTicketDetail,
   StaffTicketSummary,
 } from "@/types/agent";
+import type { AiSuggestion } from "@/types/ai";
 import type { Paged } from "@/types/ticket";
 
 /**
@@ -90,4 +91,16 @@ export async function getStaff(workspaceId: string): Promise<StaffMember[]> {
 export async function getSavedReplies(workspaceId: string): Promise<SavedReply[]> {
   if (USE_MOCK_API) return mock.getSavedReplies(workspaceId);
   return request<SavedReply[]>(`/workspaces/${encodeURIComponent(workspaceId)}/saved-replies`);
+}
+
+/**
+ * ASSUMED: POST /tickets/workspace/:wid/:id/ai-suggestion (no body). Staff only; 409 AI_DISABLED when the
+ * Manager switched AI off. The backend calls the AI provider: the key never reaches the browser, and
+ * the prompt must contain only this ticket's messages (never another customer's or business's).
+ * Returns { summary, suggestedReply, suggestedPriority, priorityReason, relatedArticles[{id,title}], generatedAt }.
+ * It changes nothing and sends nothing.
+ */
+export function getAiSuggestion(workspaceId: string, ticketId: string): Promise<AiSuggestion> {
+  if (USE_MOCK_API) return mock.getAiSuggestion(workspaceId, ticketId);
+  return request<AiSuggestion>(`${base(workspaceId)}/${encodeURIComponent(ticketId)}/ai-suggestion`, { method: "POST" });
 }

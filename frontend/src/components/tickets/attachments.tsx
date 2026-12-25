@@ -4,8 +4,9 @@ import { useId, useRef, useState } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatSize, validateFiles } from "@/lib/attachments";
+
 import { ALLOWED_EXTENSIONS, MAX_FILES, MAX_FILE_BYTES, type Attachment } from "@/types/attachment";
+import { formatSize, validateFiles } from "@/lib/attachment";
 
 /** Choose files to send with a message. The browser checks are for a friendly error; the backend checks again. */
 export function AttachmentPicker({
