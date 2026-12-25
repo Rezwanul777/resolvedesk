@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE "Workspace"
+ADD COLUMN "supportEmail" TEXT,
+ADD COLUMN "website" TEXT,
+ADD COLUMN "emailAlerts" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "slaAlerts" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "ticketAlerts" BOOLEAN NOT NULL DEFAULT true;

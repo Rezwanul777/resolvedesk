@@ -4,6 +4,11 @@ model Workspace {
   slug          String       @unique
   timeZone      String       @default("Asia/Dhaka")
   portalEnabled Boolean      @default(false)
+  supportEmail  String?
+  website       String?
+  emailAlerts   Boolean      @default(true)
+  slaAlerts     Boolean      @default(true)
+  ticketAlerts  Boolean      @default(true)
   ticketCounter Int          @default(0)
   csatSum       Int          @default(0)
   csatCount     Int          @default(0)
