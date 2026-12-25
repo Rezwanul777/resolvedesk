@@ -1,5 +1,6 @@
 import { request, requestPage } from "@/lib/api-client";
 import { USE_MOCK_API } from "@/lib/auth-api";
+import { uploadFiles } from "@/lib/uploads-api";
 import * as mock from "@/lib/agent-mock";
 import type {
   ChangeTicketInput,
@@ -60,10 +61,11 @@ export async function getStaffTicket(workspaceId: string, ticketId: string): Pro
 
 export async function sendStaffMessage(input: StaffReplyInput): Promise<StaffMessage> {
   if (USE_MOCK_API) return mock.sendStaffMessage(input);
-  const { workspaceId, ticketId, ...body } = input;
+  const { workspaceId, ticketId, files, ...body } = input;
+  const attachmentIds = await uploadFiles(workspaceId, files);
   return request<StaffMessage>(`${base(workspaceId)}/${encodeURIComponent(ticketId)}/messages`, {
     method: "POST",
-    body,
+    body: { ...body, attachmentIds },
   });
 }
 

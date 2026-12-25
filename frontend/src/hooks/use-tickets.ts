@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createTicket, getCategories, getTicket, listTickets, sendMessage } from "@/lib/tickets-api";
+import { notificationKeys } from "@/hooks/use-notifications";
+import { createTicket, getCategories, getTicket, listTickets, rateTicket, sendMessage } from "@/lib/tickets-api";
 import type { TicketListQuery } from "@/types/ticket";
 
 export const ticketKeys = {
@@ -42,7 +43,10 @@ export function useCreateTicket() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createTicket,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
   });
 }
 
@@ -50,6 +54,17 @@ export function useSendMessage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: sendMessage,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
+
+export function useRateTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: rateTicket,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ticketKeys.all }),
   });
 }

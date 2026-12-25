@@ -75,6 +75,9 @@ export function BusinessPortal({ slug }: { slug: string }) {
                   <ListChecks className="size-4" aria-hidden="true" /> My requests
                 </Link>
               </Button>
+              <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
+                <Link href={`/b/${slug}/help`}>Help articles</Link>
+              </Button>
             </>
           ) : (
             <>
@@ -83,6 +86,9 @@ export function BusinessPortal({ slug }: { slug: string }) {
               </Button>
               <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
                 <Link href={withNext("/sign-in", `/b/${slug}/new`)}>Sign in</Link>
+              </Button>
+              <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
+                <Link href={`/b/${slug}/help`}>Help articles</Link>
               </Button>
             </>
           )}

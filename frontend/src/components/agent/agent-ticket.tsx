@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, EyeOff, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 
+import { AttachmentList, AttachmentPicker } from "@/components/tickets/attachments";
+import { Stars } from "@/components/tickets/rating-card";
 import { PriorityBadge } from "@/components/agent/priority-badge";
 import { StaffGate } from "@/components/agent/staff-gate";
 import { StatusBadge } from "@/components/tickets/status-badge";
@@ -48,6 +50,7 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
   const [afterSend, setAfterSend] = useState<TicketStatus | "">("WAITING_FOR_CUSTOMER");
   // One id per message. If sending fails the same id is reused, so a retry never duplicates.
   const [clientMessageId, setClientMessageId] = useState(() => crypto.randomUUID());
+  const [files, setFiles] = useState<File[]>([]);
 
   const {
     register,
@@ -94,12 +97,14 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
         body,
         visibility: mode,
         clientMessageId,
+        files,
         expectedVersion: t.version,
         setStatus: mode === "PUBLIC" && afterSend ? afterSend : undefined,
       },
       {
         onSuccess: () => {
           reset();
+          setFiles([]);
           setClientMessageId(crypto.randomUUID());
         },
       },
@@ -160,6 +165,7 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
                       </p>
                     )}
                     <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{m.body}</p>
+                    <AttachmentList items={m.attachments} />
                   </div>
                 </li>
               );
@@ -237,6 +243,7 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
                   <Label htmlFor="reply">{mode === "INTERNAL" ? "Internal note (only the team sees it)" : "Your reply to the customer"}</Label>
                   <Textarea id="reply" rows={5} aria-invalid={!!errors.body} {...register("body")} />
                   {errors.body && <p className="text-sm text-destructive">{errors.body.message}</p>}
+                  <AttachmentPicker files={files} onChange={setFiles} disabled={send.isPending} />
 
                   {mode === "PUBLIC" && (
                     <div className="flex flex-col gap-1.5 sm:max-w-xs">
@@ -275,6 +282,14 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
                   </p>
                 )}
               </div>
+
+              {t.rating && (
+                <div>
+                  <h2 className="text-sm font-semibold text-muted-foreground">Customer rating</h2>
+                  <Stars value={t.rating.stars} />
+                  {t.rating.comment && <p className="mt-1 whitespace-pre-wrap text-sm">{t.rating.comment}</p>}
+                </div>
+              )}
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="status">Status</Label>

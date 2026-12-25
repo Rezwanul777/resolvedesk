@@ -1,5 +1,5 @@
 import { request } from "@/lib/api-client";
-import type { Attachment } from "@/types/attachment";
+import { Attachment } from "@/types/attachment";
 
 /**
  * Upload files before sending a message (real backend only; demo mode skips this).

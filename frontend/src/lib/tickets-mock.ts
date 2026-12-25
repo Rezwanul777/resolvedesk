@@ -3,15 +3,19 @@
  * It follows the same rules the backend guide asks for: one ticket per submission key,
  * one message per clientMessageId, 409 on a closed ticket, and customers see only their own cases.
  */
+import type { Attachment } from "@/types/attachment";
 import { ApiError } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/auth-mock";
-import { activeCategories, allCategories } from "@/lib/manager-store";
+import { activeCategories, allCategories, readConfig } from "@/lib/manager-store";
+
+import { notify } from "@/lib/notify-store";
 import { ensureCustomerMembership, findWorkspaceById } from "@/lib/workspaces-mock";
 import type {
   Category,
   CreateTicketInput,
   Paged,
   SendMessageInput,
+  RateTicketInput,
   TicketDetail,
   TicketListQuery,
   TicketMessage,
@@ -19,6 +23,7 @@ import type {
   TicketStatus,
   TicketSummary,
 } from "@/types/ticket";
+import { fakeUpload } from "./attachment";
 
 type StoredTicket = {
   id: string;
@@ -35,6 +40,7 @@ type StoredTicket = {
   /** Set by staff. Until then it follows the customer's suggestion (or Medium). */
   priority?: Priority;
   assigneeId?: string | null;
+  rating?: { stars: number; comment: string; ratedAt: string } | null;
 };
 
 type StoredMessage = {
@@ -49,6 +55,8 @@ type StoredMessage = {
   clientMessageId: string;
   /** Missing means PUBLIC. INTERNAL notes are never shown to customers. */
   visibility?: "PUBLIC" | "INTERNAL";
+  /** Demo mode keeps only the file details. The real backend stores the files. */
+  attachments?: Attachment[];
 };
 
 export type StoredActivity = { id: string; ticketId: string; text: string; createdAt: string };
@@ -161,6 +169,15 @@ export function readDb(): Db {
   return structuredClone(SEED);
 }
 
+/** The people who should hear about a new ticket: the members of its category's team (default team as fallback). */
+export function teamUserIds(workspaceId: string, categoryId: string): string[] {
+  const config = readConfig(workspaceId);
+  const category = config.categories.find((c) => c.id === categoryId);
+  const team =
+    config.teams.find((t) => t.id === category?.teamId) ?? config.teams.find((t) => t.isDefault);
+  return team?.memberIds ?? [];
+}
+
 export function writeDb(db: Db) {
   window.localStorage.setItem(DB_KEY, JSON.stringify(db));
 }
@@ -196,6 +213,7 @@ function toMessage(m: StoredMessage): TicketMessage {
     createdAt: m.createdAt,
     isInitial: m.isInitial,
     author: { name: m.authorName, isStaff: m.isStaff },
+    attachments: m.attachments ?? [],
   };
 }
 
@@ -267,9 +285,19 @@ export async function createTicket(input: CreateTicketInput): Promise<TicketSumm
     isStaff: false,
     authorUserId: user.id,
     clientMessageId: crypto.randomUUID(),
+    attachments: fakeUpload(input.files),
   });
   db.submissions[`${user.id}:${input.idempotencyKey}`] = ticket.id;
   writeDb(db);
+  notify({
+    workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "customer", userIds: [user.id],
+    kind: "TICKET_CREATED", title: "We got your request", body: `${ticket.ref}: ${ticket.subject}`,
+  });
+  notify({
+    workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "staff",
+    userIds: teamUserIds(ticket.workspaceId, ticket.categoryId), exceptUserId: user.id,
+    kind: "NEW_TICKET", title: "New ticket for your team", body: `${ticket.ref}: ${ticket.subject}`,
+  });
   return toSummary(ticket);
 }
 
@@ -307,7 +335,7 @@ export async function getTicket(workspaceId: string, ticketId: string): Promise<
     .filter((m) => m.ticketId === ticket.id && m.visibility !== "INTERNAL")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(toMessage);
-  return { ...toSummary(ticket), version: ticket.version, messages };
+  return { ...toSummary(ticket), version: ticket.version, messages, rating: ticket.rating ?? null };
 }
 
 /** POST /tickets/workspace/:workspaceId/:ticketId/messages */
@@ -340,14 +368,47 @@ export async function sendMessage(input: SendMessageInput): Promise<TicketMessag
     isStaff: false,
     authorUserId: user.id,
     clientMessageId: input.clientMessageId,
+    attachments: fakeUpload(input.files),
   };
   db.messages.push(message);
   // A reply to "Waiting for you" resumes the work; a reply to Resolved asks for more help.
   if (ticket.status === "WAITING_FOR_CUSTOMER" || ticket.status === "RESOLVED") {
     ticket.status = "IN_PROGRESS";
+    // The old rating belonged to the old answer.
+    ticket.rating = null;
   }
   ticket.lastActivityAt = now;
   ticket.version += 1;
   writeDb(db);
+  notify({
+    workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "staff",
+    userIds: ticket.assigneeId ? [ticket.assigneeId] : teamUserIds(ticket.workspaceId, ticket.categoryId),
+    exceptUserId: user.id, kind: "TICKET_REPLY", title: `${user.name} replied`, body: `${ticket.ref}: ${ticket.subject}`,
+  });
   return toMessage(message);
+}
+
+/** POST /tickets/workspace/:workspaceId/:ticketId/rating */
+export async function rateTicket(input: RateTicketInput): Promise<void> {
+  await wait(500);
+  const user = await requireUser();
+  const db = readDb();
+  const ticket = ownTicket(db, input.workspaceId, input.ticketId, user.id);
+  if (ticket.status !== "RESOLVED" && ticket.status !== "CLOSED") {
+    throw new ApiError("You can rate a request after it is resolved.", { status: 409, code: "TICKET_NOT_RESOLVED" });
+  }
+  if (ticket.rating) {
+    throw new ApiError("You already rated this request.", { status: 409, code: "ALREADY_RATED" });
+  }
+  if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5) {
+    throw new ApiError("Choose 1 to 5 stars.", { status: 400, code: "VALIDATION_ERROR", fields: { stars: "Choose 1 to 5 stars." } });
+  }
+  ticket.rating = { stars: input.stars, comment: input.comment.trim().slice(0, 1000), ratedAt: new Date().toISOString() };
+  ticket.version += 1;
+  writeDb(db);
+  notify({
+    workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "staff",
+    userIds: ticket.assigneeId ? [ticket.assigneeId] : teamUserIds(ticket.workspaceId, ticket.categoryId),
+    kind: "TICKET_RATED", title: `Rated ${input.stars} out of 5`, body: `${ticket.ref}: ${ticket.subject}`,
+  });
 }

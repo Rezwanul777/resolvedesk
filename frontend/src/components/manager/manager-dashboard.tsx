@@ -93,6 +93,11 @@ function Content({ slug, workspaceId }: { slug: string; workspaceId: string }) {
               value={data.data.averageResolutionMinutes === null ? "No data" : formatMinutes(data.data.averageResolutionMinutes)}
               hint="Resolved in this period"
             />
+            <Kpi
+              label="Customer rating"
+              value={data.data.averageRating === null ? "No ratings" : `${data.data.averageRating} / 5`}
+              hint={`${data.data.ratingCount} rating${data.data.ratingCount === 1 ? "" : "s"} in this period`}
+            />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">

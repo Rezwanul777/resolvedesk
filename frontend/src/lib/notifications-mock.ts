@@ -1,7 +1,8 @@
 import { ApiError } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/auth-mock";
-import { markAllRead, markRead, notificationsOf } from "@/lib/notify-store";
-import type { NotificationList } from "@/types/notification";
+import { NotificationList } from "@/types/notification";
+import { markAllRead, markRead, notificationsOf } from "./notify-store";
+
 
 async function me() {
   const user = await getCurrentUser();

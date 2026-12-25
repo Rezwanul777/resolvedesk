@@ -101,6 +101,9 @@ export type Dashboard = {
   firstReplyOnTime: number | null;
   /** Average minutes from creation to resolved, or null. */
   averageResolutionMinutes: number | null;
+  /** Average stars (1 to 5) from customer ratings in the period, or null when none. */
+  averageRating: number | null;
+  ratingCount: number;
   workload: { name: string; open: number }[];
   byStatus: { status: string; count: number }[];
   atRisk: AtRiskTicket[];

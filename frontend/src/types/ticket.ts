@@ -1,3 +1,4 @@
+import type { Attachment } from "@/types/attachment";
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "WAITING_FOR_CUSTOMER" | "RESOLVED" | "CLOSED";
 export type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
@@ -43,6 +44,11 @@ export const PRIORITY_ORDER: Priority[] = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
 export type Category = { id: string; name: string };
 
+/** The customer's rating of how their request was handled. */
+export type TicketRating = { stars: number; comment: string; ratedAt: string };
+
+export type RateTicketInput = { workspaceId: string; ticketId: string; stars: number; comment: string };
+
 /** One row of My Tickets. This is the customer's view: no deadlines, owners or notes. */
 export type TicketSummary = {
   id: string;
@@ -61,12 +67,14 @@ export type TicketMessage = {
   createdAt: string;
   isInitial: boolean;
   author: { name: string; isStaff: boolean };
+  attachments: Attachment[];
 };
 
 export type TicketDetail = TicketSummary & {
   /** Used by the next reply to detect a stale screen (the backend's version number). */
   version: number;
   messages: TicketMessage[];
+  rating: TicketRating | null;
 };
 
 export type Paged<T> = {
@@ -89,6 +97,7 @@ export type CreateTicketInput = {
   requestedUrgency?: Priority;
   /** One per form, so pressing Submit twice creates one ticket. */
   idempotencyKey: string;
+  files?: File[];
 };
 
 export type SendMessageInput = {
@@ -97,6 +106,7 @@ export type SendMessageInput = {
   body: string;
   /** One per message, so a retry never sends it twice. */
   clientMessageId: string;
+  files?: File[];
 };
 
 export const SUBJECT_MIN = 3;

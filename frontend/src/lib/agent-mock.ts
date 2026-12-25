@@ -16,6 +16,8 @@ import {
   writeDb,
   type StoredActivity,
 } from "@/lib/tickets-mock";
+
+import { notify } from "@/lib/notify-store";
 import { readConfig } from "@/lib/manager-store";
 import { findMockUserById } from "@/lib/auth-mock";
 import { getStaffMembers, isStaffOf } from "@/lib/workspaces-mock";
@@ -31,6 +33,7 @@ import {
   type StaffTicketSummary,
 } from "@/types/agent";
 import { PRIORITY_ORDER, STAFF_STATUS_LABEL, type Paged, type Priority } from "@/types/ticket";
+import { fakeUpload } from "./attachment";
 
 const wait = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -102,6 +105,7 @@ function toMessage(m: StoredMessage): StaffMessage {
     isInitial: m.isInitial,
     visibility: m.visibility ?? "PUBLIC",
     author: { name: m.authorName, isStaff: m.isStaff },
+    attachments: m.attachments ?? [],
   };
 }
 
@@ -158,6 +162,7 @@ export async function getStaffTicket(workspaceId: string, ticketId: string): Pro
     ...toSummary(ticket),
     requestedUrgency: (ticket.requestedUrgency as Priority | null) ?? null,
     version: ticket.version,
+    rating: ticket.rating ?? null,
     messages: db.messages
       .filter((m) => m.ticketId === ticket.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -200,6 +205,7 @@ export async function sendStaffMessage(input: StaffReplyInput): Promise<StaffMes
     authorUserId: user.id,
     clientMessageId: input.clientMessageId,
     visibility: input.visibility,
+    attachments: fakeUpload(input.files),
   };
   db.messages.push(message);
 
@@ -221,6 +227,14 @@ export async function sendStaffMessage(input: StaffReplyInput): Promise<StaffMes
   }
   touch(ticket, now);
   writeDb(db);
+  if (input.visibility === "PUBLIC") {
+    notify({
+      workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "customer", userIds: [ticket.requesterId],
+      kind: ticket.status === "RESOLVED" ? "TICKET_RESOLVED" : "TICKET_REPLY",
+      title: ticket.status === "RESOLVED" ? "Your request was resolved" : `${user.name} replied`,
+      body: `${ticket.ref}: ${ticket.subject}`,
+    });
+  }
   return toMessage(message);
 }
 
@@ -259,6 +273,21 @@ export async function changeStaffTicket(input: ChangeTicketInput): Promise<Staff
   }
   touch(ticket, now);
   writeDb(db);
+  if (change.kind === "status" && (change.status === "RESOLVED" || change.status === "CLOSED")) {
+    notify({
+      workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "customer", userIds: [ticket.requesterId],
+      kind: "TICKET_RESOLVED",
+      title: change.status === "RESOLVED" ? "Your request was resolved" : "Your request was closed",
+      body: `${ticket.ref}: tell us how we did.`,
+    });
+  }
+  if (change.kind === "assignee" && change.assigneeId) {
+    notify({
+      workspaceId: ticket.workspaceId, ticketId: ticket.id, audience: "staff", userIds: [change.assigneeId],
+      exceptUserId: user.id, kind: "TICKET_ASSIGNED", title: `${user.name} assigned you a ticket`,
+      body: `${ticket.ref}: ${ticket.subject}`,
+    });
+  }
   return toSummary(ticket);
 }
 

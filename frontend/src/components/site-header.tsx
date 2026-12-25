@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
@@ -46,6 +47,7 @@ export function SiteHeader() {
                   <Link href="/businesses">My businesses</Link>
                 </Button>
               )}
+              <NotificationBell />
               <span className="flex items-center gap-2.5 pr-1 text-[15px] font-medium">
                 <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white">
                   {user.name

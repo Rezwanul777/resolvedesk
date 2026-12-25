@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { CircleCheck, Loader2, TriangleAlert } from "lucide-react";
 
+import { SuggestedArticles } from "@/components/help/suggested-articles";
+import { AttachmentPicker } from "@/components/tickets/attachments";
 import { CustomerGate } from "@/components/tickets/customer-gate";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,17 +50,21 @@ function Form({ slug, workspaceId, businessName }: { slug: string; workspaceId: 
   // One key per form: pressing Submit twice creates one ticket.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [created, setCreated] = useState<TicketSummary | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
 
   const {
     register,
     handleSubmit,
     setError,
     reset,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { subject: "", body: "", categoryId: "", urgency: "" },
   });
+
+  const subjectText = useWatch({ control, name: "subject" }) ?? "";
 
   function onSubmit(values: FormValues) {
     const list = categories.data ?? [];
@@ -74,6 +80,7 @@ function Form({ slug, workspaceId, businessName }: { slug: string; workspaceId: 
         categoryId: values.categoryId || list[0]?.id,
         requestedUrgency: (values.urgency || undefined) as Priority | undefined,
         idempotencyKey,
+        files,
       },
       {
         onSuccess: (ticket) => setCreated(ticket),
@@ -110,6 +117,7 @@ function Form({ slug, workspaceId, businessName }: { slug: string; workspaceId: 
               onClick={() => {
                 setCreated(null);
                 setIdempotencyKey(crypto.randomUUID());
+                setFiles([]);
                 reset();
               }}
             >
@@ -150,6 +158,8 @@ function Form({ slug, workspaceId, businessName }: { slug: string; workspaceId: 
             />
             {errors.subject && <p className="text-sm text-destructive">{errors.subject.message}</p>}
           </div>
+
+          <SuggestedArticles slug={slug} subject={subjectText} />
 
           {list.length > 1 && (
             <div className="flex flex-col gap-1.5">
@@ -195,7 +205,7 @@ function Form({ slug, workspaceId, businessName }: { slug: string; workspaceId: 
             {errors.body && <p className="text-sm text-destructive">{errors.body.message}</p>}
           </div>
 
-          <p className="text-sm text-muted-foreground">File attachments are coming in a later step.</p>
+          <AttachmentPicker files={files} onChange={setFiles} disabled={create.isPending} />
 
           <div className="flex flex-wrap gap-3">
             <Button type="submit" size="lg" disabled={create.isPending || categories.isPending}>

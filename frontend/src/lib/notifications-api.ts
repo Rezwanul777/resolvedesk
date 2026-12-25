@@ -1,7 +1,8 @@
 import { request } from "@/lib/api-client";
 import { USE_MOCK_API } from "@/lib/auth-api";
 import * as mock from "@/lib/notifications-mock";
-import type { NotificationList } from "@/types/notification";
+import { NotificationList } from "@/types/notification";
+
 
 /**
  * Notifications for the signed-in person, relative to /api/v1. ALL ASSUMED (not in the backend yet):

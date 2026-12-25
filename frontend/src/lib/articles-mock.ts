@@ -6,13 +6,8 @@
 import { ApiError } from "@/lib/api-client";
 import { categoriesFor, requireUser } from "@/lib/tickets-mock";
 import { getPublicWorkspace, isManagerOf } from "@/lib/workspaces-mock";
-import type {
-  ArticleDetail,
-  ArticleStatus,
-  ArticleSummary,
-  ManagerArticle,
-  SaveArticleInput,
-} from "@/types/article";
+import { ArticleDetail, ArticleStatus, ArticleSummary, ManagerArticle, SaveArticleInput } from "@/types/article";
+
 
 type Stored = {
   id: string;

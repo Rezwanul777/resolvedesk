@@ -18,6 +18,7 @@ export type ManagerSection =
   | "categories"
   | "deadlines"
   | "saved-replies"
+  | "articles"
   | "settings";
 
 const NAV: { key: ManagerSection; label: string; path: string }[] = [
@@ -28,6 +29,7 @@ const NAV: { key: ManagerSection; label: string; path: string }[] = [
   { key: "categories", label: "Categories", path: "/manager/categories" },
   { key: "deadlines", label: "Deadlines", path: "/manager/deadlines" },
   { key: "saved-replies", label: "Saved replies", path: "/manager/saved-replies" },
+  { key: "articles", label: "Help articles", path: "/manager/articles" },
   { key: "settings", label: "Settings", path: "/manager/settings" },
 ];
 

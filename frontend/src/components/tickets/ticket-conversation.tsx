@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, Loader2, TriangleAlert } from "lucide-react";
 
+import { AttachmentList, AttachmentPicker } from "@/components/tickets/attachments";
+import { RatingCard } from "@/components/tickets/rating-card";
 import { CustomerGate } from "@/components/tickets/customer-gate";
 import { StatusBadge } from "@/components/tickets/status-badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,7 @@ function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspace
   const send = useSendMessage();
   // One id per message. If sending fails the same id is reused, so a retry never duplicates.
   const [clientMessageId, setClientMessageId] = useState(() => crypto.randomUUID());
+  const [files, setFiles] = useState<File[]>([]);
 
   const {
     register,
@@ -61,10 +64,11 @@ function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspace
 
   function onSubmit({ body }: FormValues) {
     send.mutate(
-      { workspaceId, ticketId, body, clientMessageId },
+      { workspaceId, ticketId, body, clientMessageId, files },
       {
         onSuccess: () => {
           reset();
+          setFiles([]);
           setClientMessageId(crypto.randomUUID());
         },
       },
@@ -118,10 +122,15 @@ function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspace
                 <span className="text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</span>
               </div>
               <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{m.body}</p>
+              <AttachmentList items={m.attachments} />
             </div>
           </li>
         ))}
       </ol>
+
+      {(t.status === "RESOLVED" || t.status === "CLOSED") && (
+        <RatingCard workspaceId={workspaceId} ticketId={ticketId} rating={t.rating} />
+      )}
 
       {closed ? (
         <Card>
@@ -154,6 +163,7 @@ function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspace
               <Label htmlFor="reply">Your reply</Label>
               <Textarea id="reply" rows={4} aria-invalid={!!errors.body} {...register("body")} />
               {errors.body && <p className="text-sm text-destructive">{errors.body.message}</p>}
+              <AttachmentPicker files={files} onChange={setFiles} disabled={send.isPending} />
               <div>
                 <Button type="submit" disabled={send.isPending}>
                   {send.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}

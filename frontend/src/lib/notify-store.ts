@@ -3,7 +3,8 @@
  * way the real backend creates notification rows (and pushes them over a socket).
  */
 import { findWorkspaceById } from "@/lib/workspaces-mock";
-import type { AppNotification, NotificationKind } from "@/types/notification";
+import { AppNotification, NotificationKind } from "@/types/notification";
+
 
 type Stored = AppNotification & { userId: string };
 

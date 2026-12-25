@@ -1,4 +1,5 @@
-import type { Category, Priority, TicketStatus } from "@/types/ticket";
+import type { Attachment } from "@/types/attachment";
+import type { Category, Priority, TicketRating, TicketStatus } from "@/types/ticket";
 
 /** The support team's view of a ticket. Customers never get these shapes. */
 export type Person = { id: string; name: string };
@@ -25,6 +26,7 @@ export type StaffMessage = {
   isInitial: boolean;
   visibility: MessageVisibility;
   author: { name: string; isStaff: boolean };
+  attachments: Attachment[];
 };
 
 export type ActivityEntry = { id: string; text: string; createdAt: string };
@@ -36,6 +38,7 @@ export type StaffTicketDetail = StaffTicketSummary & {
   version: number;
   messages: StaffMessage[];
   activity: ActivityEntry[];
+  rating: TicketRating | null;
 };
 
 /** "all" = every ticket, "mine" = assigned to me, "unassigned" = nobody has it yet. */
@@ -60,6 +63,7 @@ export type StaffReplyInput = {
   expectedVersion: number;
   /** Optional: move the ticket to this status in the same step (for example "Waiting for customer"). */
   setStatus?: TicketStatus;
+  files?: File[];
 };
 
 export type TicketChangeInput =

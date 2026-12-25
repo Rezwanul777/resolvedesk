@@ -1,10 +1,12 @@
 import { request, requestPage } from "@/lib/api-client";
 import { USE_MOCK_API } from "@/lib/auth-api";
+import { uploadFiles } from "@/lib/uploads-api";
 import * as mock from "@/lib/tickets-mock";
 import type {
   Category,
   CreateTicketInput,
   Paged,
+  RateTicketInput,
   SendMessageInput,
   TicketDetail,
   TicketListQuery,
@@ -34,11 +36,12 @@ export async function getCategories(workspaceId: string): Promise<Category[]> {
 
 export async function createTicket(input: CreateTicketInput): Promise<TicketSummary> {
   if (USE_MOCK_API) return mock.createTicket(input);
-  const { idempotencyKey, ...body } = input;
+  const { idempotencyKey, files, ...body } = input;
+  const attachmentIds = await uploadFiles(input.workspaceId, files);
   return request<TicketSummary>("/tickets", {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body,
+    body: { ...body, attachmentIds },
   });
 }
 
@@ -61,11 +64,21 @@ export async function getTicket(workspaceId: string, ticketId: string): Promise<
 
 export async function sendMessage(input: SendMessageInput): Promise<TicketMessage> {
   if (USE_MOCK_API) return mock.sendMessage(input);
+  const attachmentIds = await uploadFiles(input.workspaceId, input.files);
   return request<TicketMessage>(
     `/tickets/workspace/${encodeURIComponent(input.workspaceId)}/${encodeURIComponent(input.ticketId)}/messages`,
     {
       method: "POST",
-      body: { body: input.body, visibility: "PUBLIC", clientMessageId: input.clientMessageId },
+      body: { body: input.body, visibility: "PUBLIC", clientMessageId: input.clientMessageId, attachmentIds },
     },
+  );
+}
+
+/** ASSUMED: POST /tickets/workspace/:wid/:id/rating { stars, comment }. Allowed once, after Resolved or Closed. */
+export async function rateTicket(input: RateTicketInput): Promise<void> {
+  if (USE_MOCK_API) return mock.rateTicket(input);
+  await request(
+    `/tickets/workspace/${encodeURIComponent(input.workspaceId)}/${encodeURIComponent(input.ticketId)}/rating`,
+    { method: "POST", body: { stars: input.stars, comment: input.comment } },
   );
 }

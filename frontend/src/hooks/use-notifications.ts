@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/notifications-api";
+
 
 export const notificationKeys = { all: ["notifications"] as const, list: (limit: number, unreadOnly: boolean) => ["notifications", limit, unreadOnly] as const };
 

@@ -369,9 +369,14 @@ export async function getDashboard(workspaceId: string, period: DashboardPeriod)
     (t) => (t.status === "RESOLVED" || t.status === "CLOSED") && new Date(t.lastActivityAt).getTime() >= since,
   );
   const staff = getStaffMembers(workspaceId);
+  const rated = tickets.flatMap((t) =>
+    t.rating && new Date(t.rating.ratedAt).getTime() >= since ? [t.rating.stars] : [],
+  );
 
   return {
     period,
+    averageRating: rated.length ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null,
+    ratingCount: rated.length,
     open: open.length,
     unassigned: open.filter((t) => !t.assigneeId).length,
     overdueFirstReply: overdueFirst,
