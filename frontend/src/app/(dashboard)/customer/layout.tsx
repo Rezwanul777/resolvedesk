@@ -1,5 +1,7 @@
+
 import type { ReactNode } from "react";
 import DashboardShell from "@/components/shared-dashboard/DashboardShell";
+import CustomerAccessGuard from "@/components/customers/shared/CustomerAccessGuard";
 
 export default function CustomerLayout({
   children,
@@ -8,7 +10,7 @@ export default function CustomerLayout({
 }) {
   return (
     <DashboardShell role="customer">
-      {children}
+      <CustomerAccessGuard>{children}</CustomerAccessGuard>
     </DashboardShell>
   );
 }

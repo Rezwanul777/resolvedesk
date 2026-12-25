@@ -1,7 +1,5 @@
-// import CustomerDashboard from "@/components/customer/CustomerDashboard";
-
 import CustomerDashboard from "@/components/customers/CustomerDashboard";
 
-export default function CustomerPage() {
+export default function CustomerDashboardPage() {
   return <CustomerDashboard />;
 }
