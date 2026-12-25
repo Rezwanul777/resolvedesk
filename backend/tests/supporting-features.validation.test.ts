@@ -14,8 +14,15 @@ import {
   CreateSavedReplySchema,
   UpdateSavedReplySchema,
 } from "../src/app/modules/saved-reply/saved-reply.validation.js";
+import { LoginZodSchema } from "../src/app/modules/auth/authValidation.js";
 
 const uuid = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
+
+test("login accepts existing non-complex passwords while requiring credentials", () => {
+  assert.equal(LoginZodSchema.safeParse({ email: "agent@example.com", password: "password123" }).success, true);
+  assert.equal(LoginZodSchema.safeParse({ email: "agent@example.com", password: "" }).success, false);
+  assert.equal(LoginZodSchema.safeParse({ email: "not-an-email", password: "password123" }).success, false);
+});
 
 test("upload intents enforce file type, name, and size boundaries", () => {
   const valid = {
