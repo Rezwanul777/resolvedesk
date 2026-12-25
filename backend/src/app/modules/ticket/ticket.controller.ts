@@ -3,6 +3,8 @@ import httpStatus from "http-status";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import { TicketService } from "./ticket.service.js";
+import { MessageService } from "./message.service.js";
+import { FeedbackService } from "./feedback.service.js";
 
 function param(req: Request, name: string): string {
   const value = req.params[name];
@@ -64,9 +66,40 @@ const updateTicketStatus = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const createMessage = catchAsync(async (req: Request, res: Response) => {
+  const message = await MessageService.createMessage(
+    req.user!,
+    param(req, "workspaceId"),
+    param(req, "ticketId"),
+    req.body,
+  );
+  sendResponse(res, {
+    statusCode: httpStatus.CREATED,
+    success: true,
+    message: "Message created successfully.",
+    data: message,
+  });
+});
+
+const createFeedback = catchAsync(async (req: Request, res: Response) => {
+  const feedback = await FeedbackService.createFeedback(
+    req.user!,
+    param(req, "ticketId"),
+    req.body,
+  );
+  sendResponse(res, {
+    statusCode: httpStatus.CREATED,
+    success: true,
+    message: "Feedback submitted successfully.",
+    data: feedback,
+  });
+});
+
 export const TicketController = {
   createTicket,
   listTickets,
   getTicket,
   updateTicketStatus,
+  createMessage,
+  createFeedback,
 };

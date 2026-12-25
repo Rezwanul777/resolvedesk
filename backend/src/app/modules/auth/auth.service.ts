@@ -31,7 +31,11 @@ const registerUser = async (payload: IRegisteruserPayload) => {
 	});
 
 	if (isUserExists) {
-		throw new Error("User with this email already exists");
+		throw new AppError(
+			409,
+			"EMAIL_ALREADY_REGISTERED",
+			"An account with this email already exists. Sign in instead.",
+		);
 	}
 
 	const hashedPassword = await bcrypt.hash(password, 8);

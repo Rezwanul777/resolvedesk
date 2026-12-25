@@ -59,7 +59,7 @@ export default function DashboardPage() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-300">
-            Welcome back! Here's what's happening in your workspace.
+            Welcome back! happening in your workspace.
           </p>
         </div>
 

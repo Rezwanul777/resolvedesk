@@ -39,6 +39,7 @@ model Category {
   routeTeam   Team?     @relation("CategoryRouteteam", fields: [workspaceId, routeTeamId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
   workspace   Workspace @relation("CategoryWorkspace", fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   tickets     Ticket[]  @relation("TicketCategory")
+  articles    Article[] @relation("ArticleCategory")
 
   @@unique([workspaceId, name])
   @@unique([workspaceId, id])

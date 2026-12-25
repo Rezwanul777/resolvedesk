@@ -146,4 +146,15 @@ test("HTTP starter contract", async (t) => {
     assert.equal(response.status, 403);
     assert.equal(errorResponse.parse(await response.json()).error.code, "ORIGIN_NOT_ALLOWED");
   });
+
+  await t.test("logout clears both session cookies", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+      method: "POST",
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(response.status, 200);
+    const clearedCookies = response.headers.get("set-cookie") ?? "";
+    assert.match(clearedCookies, /accessToken=/);
+    assert.match(clearedCookies, /refreshToken=/);
+  });
 });

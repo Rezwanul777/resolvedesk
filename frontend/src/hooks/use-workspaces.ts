@@ -11,6 +11,7 @@ import {
   isSlugAvailable,
   setWorkspaceStatus,
 } from "@/lib/workspaces-api";
+import { useCurrentUser } from "@/hooks/use-auth";
 import type { WorkspaceStatus } from "@/types/workspace";
 
 export const workspaceKeys = {
@@ -22,7 +23,12 @@ export const workspaceKeys = {
 
 /** The businesses the signed-in person belongs to, and their role in each. */
 export function useMyWorkspaces(enabled = true) {
-  return useQuery({ queryKey: workspaceKeys.mine, queryFn: getMyWorkspaces, enabled });
+  const { data: user } = useCurrentUser();
+  return useQuery({
+    queryKey: workspaceKeys.mine,
+    queryFn: () => getMyWorkspaces(user),
+    enabled: enabled && !!user,
+  });
 }
 
 /** A business's public page data. Works without signing in. */
@@ -47,30 +53,39 @@ export function useSlugAvailable(slug: string) {
 /** Create my own business. I become its Manager. */
 export function useCreateWorkspace() {
   const queryClient = useQueryClient();
+  const { data: user } = useCurrentUser();
   return useMutation({
-    mutationFn: createWorkspace,
+    mutationFn: (input: Parameters<typeof createWorkspace>[0]) => createWorkspace(input, user),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 }
 
 export function useAdminWorkspaces(enabled = true) {
-  return useQuery({ queryKey: workspaceKeys.admin, queryFn: getAdminWorkspaces, enabled });
+  const { data: user } = useCurrentUser();
+  return useQuery({
+    queryKey: workspaceKeys.admin,
+    queryFn: () => getAdminWorkspaces(user),
+    enabled: enabled && !!user,
+  });
 }
 
 /** Super admin: create a business and choose its Manager. */
 export function useAdminCreateWorkspace() {
   const queryClient = useQueryClient();
+  const { data: user } = useCurrentUser();
   return useMutation({
-    mutationFn: adminCreateWorkspace,
+    mutationFn: (input: Parameters<typeof adminCreateWorkspace>[0]) =>
+      adminCreateWorkspace(input, user),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 }
 
 export function useSetWorkspaceStatus() {
   const queryClient = useQueryClient();
+  const { data: user } = useCurrentUser();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: WorkspaceStatus }) =>
-      setWorkspaceStatus(id, status),
+      setWorkspaceStatus(id, status, user),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspaces"] }),
   });
 }
