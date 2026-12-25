@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { BusinessSwitcher } from "@/components/business-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -40,15 +41,16 @@ export function SiteHeader() {
             <>
               {user.role === "ADMIN" ? (
                 <Button variant="ghost" asChild>
-                  <Link href="/platform/businesses">Platform</Link>
+                  <Link href="/platform">Platform</Link>
                 </Button>
               ) : (
                 <Button variant="ghost" asChild>
                   <Link href="/businesses">My businesses</Link>
                 </Button>
               )}
+              <BusinessSwitcher />
               <NotificationBell />
-              <span className="flex items-center gap-2.5 pr-1 text-[15px] font-medium">
+              <Link href="/account" aria-label={`Your account, ${user.name}`} className="flex items-center gap-2.5 rounded-md px-1 py-1 text-[15px] font-medium hover:bg-secondary">
                 <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white">
                   {user.name
                     .split(" ")
@@ -58,7 +60,7 @@ export function SiteHeader() {
                     .toUpperCase()}
                 </span>
                 {user.name}
-              </span>
+              </Link>
               <Button
                 variant="outline"
                 onClick={() => signOut.mutate()}

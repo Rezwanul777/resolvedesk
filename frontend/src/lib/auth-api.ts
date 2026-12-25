@@ -86,3 +86,18 @@ export async function signOut(): Promise<void> {
   if (USE_MOCK_API) return mock.signOut();
   await request("/auth/logout", { method: "POST" });
 }
+
+/** ASSUMED: PATCH /auth/me { name }. Email and role cannot be changed here. */
+export async function updateProfile(input: { name: string }): Promise<User> {
+  if (USE_MOCK_API) return mock.updateProfile(input);
+  return request<User>("/auth/me", { method: "PATCH", body: input });
+}
+
+/**
+ * ASSUMED: POST /auth/change-password { currentPassword, newPassword }. 400 with fields.currentPassword when
+ * wrong. Same password rules as sign-up. The backend should end the person's other sessions afterwards.
+ */
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  if (USE_MOCK_API) return mock.changePassword(input);
+  await request("/auth/change-password", { method: "POST", body: input });
+}

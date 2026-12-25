@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { ErrorBanner, Skeleton } from "@/components/manager/bits";
+import { SetupChecklist } from "@/components/manager/setup-checklist";
 import { ManagerPage } from "@/components/manager/manager-page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,6 +61,7 @@ function Content({ slug, workspaceId }: { slug: string; workspaceId: string }) {
 
   return (
     <>
+      <SetupChecklist slug={slug} workspaceId={workspaceId} />
       <div className="mb-5 w-48">
         <Label htmlFor="period">Period</Label>
         <Select id="period" className="mt-1.5" value={period} onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}>

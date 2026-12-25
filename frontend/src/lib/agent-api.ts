@@ -49,6 +49,8 @@ export async function listStaffTickets(
       limit: query.limit,
       status: query.status,
       priority: query.priority,
+      categoryId: query.categoryId,
+      assigneeId: query.assigneeId,
       search: query.search,
       assignee: query.view === "all" ? undefined : query.view === "mine" ? "me" : "unassigned",
     },

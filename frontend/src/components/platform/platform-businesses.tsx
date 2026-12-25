@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus, ShieldAlert } from "lucide-react";
 
+import { PlatformNav } from "@/components/platform/platform-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,7 @@ export function PlatformBusinesses() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PlatformNav />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[30px] font-bold leading-tight">Businesses</h1>

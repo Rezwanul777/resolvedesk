@@ -16,7 +16,7 @@ import {
   writeDb,
   type StoredActivity,
 } from "@/lib/tickets-mock";
-import { fakeUpload } from "@/lib/attachment";
+import { fakeUpload } from "@/lib/attachments";
 import { notify } from "@/lib/notify-store";
 import { findRelatedArticles } from "@/lib/articles-mock";
 import { readConfig } from "@/lib/manager-store";
@@ -33,7 +33,7 @@ import {
   type StaffTicketDetail,
   type StaffTicketSummary,
 } from "@/types/agent";
-import type { AiSuggestion, DeadlineClock, TicketDeadlines } from "@/types/ai";
+import type { AiSuggestion, DeadlineClock, NextDue, TicketDeadlines } from "@/types/ai";
 import { PRIORITY_ORDER, STAFF_STATUS_LABEL, type Paged, type Priority } from "@/types/ticket";
 
 const wait = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -95,7 +95,20 @@ function toSummary(t: StoredTicket): StaffTicketSummary {
       email: requester?.email ?? "",
     },
     assignee: personOf(t.assigneeId),
+    nextDue: nextDueOf(t),
   };
+}
+
+/** The earliest running deadline. Counted in plain elapsed time in demo mode. */
+function nextDueOf(t: StoredTicket): NextDue | null {
+  const db = readDb();
+  const clocks = deadlinesFor(db, t);
+  const first = clocks.firstReply;
+  const res = clocks.resolution;
+  const times = readConfig(t.workspaceId).deadlines.byPriority[priorityOf(t)];
+  if (first.state === "RUNNING") return { kind: "FIRST_REPLY", dueAt: first.dueAt, windowMinutes: times.firstReplyMinutes };
+  if (res.state === "RUNNING") return { kind: "RESOLUTION", dueAt: res.dueAt, windowMinutes: times.resolveMinutes };
+  return null;
 }
 
 function toMessage(m: StoredMessage): StaffMessage {
@@ -135,6 +148,8 @@ export async function listStaffTickets(
     .filter((t) => query.view !== "unassigned" || !t.assigneeId)
     .filter((t) => !query.status || t.status === query.status)
     .filter((t) => !query.priority || priorityOf(t) === query.priority)
+    .filter((t) => !query.categoryId || t.categoryId === query.categoryId)
+    .filter((t) => !query.assigneeId || t.assigneeId === query.assigneeId)
     .filter(
       (t) => !search || t.subject.toLowerCase().includes(search) || t.ref.toLowerCase().includes(search),
     )
@@ -173,13 +188,13 @@ function deadlinesFor(db: Db, ticket: DbTicket): TicketDeadlines {
     ? { state: "DONE", dueAt: firstDue, doneAt: firstReply.createdAt, onTime: firstReply.createdAt <= firstDue }
     : closed
       ? { state: "STOPPED" }
-      : { state: "RUNNING", dueAt: firstDue };
+      : { state: "RUNNING", dueAt: firstDue, windowMinutes: times.firstReplyMinutes };
 
   const resolution: DeadlineClock = closed
     ? { state: "DONE", dueAt: resolveDue, doneAt: ticket.lastActivityAt, onTime: ticket.lastActivityAt <= resolveDue }
     : cfg.pauseWhileWaiting && ticket.status === "WAITING_FOR_CUSTOMER"
       ? { state: "PAUSED", dueAt: resolveDue, reason: "Waiting for the customer" }
-      : { state: "RUNNING", dueAt: resolveDue };
+      : { state: "RUNNING", dueAt: resolveDue, windowMinutes: times.resolveMinutes };
 
   return { firstReply: first, resolution };
 }
