@@ -2,13 +2,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRequireUser } from "@/hooks/use-require-user";
 import {
-  useManagedWorkspaces,
   useManagerWorkspaceSettings,
   useSaveManagerWorkspaceSettings,
 } from "@/hooks/use-manager-settings";
-import { Select } from "@/components/ui/select";
+import { WithGlobalManagerWorkspace } from "@/components/manager/global-manager-workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,51 +15,20 @@ import { Switch } from "@/components/ui/switch";
 import type { ManagerWorkspaceSettings } from "@/lib/manager-settings-api";
 
 export default function ManagerSettingsPage() {
-  const auth = useRequireUser();
-  const canManage = ["MANAGER", "WORKSPACE_ADMIN", "ADMIN"].includes(auth.user?.role ?? "");
-  const workspaces = useManagedWorkspaces(!auth.isPending && canManage);
-  const [selectedId, setSelectedId] = useState("");
-  const selectedWorkspace =
-    workspaces.data?.find((workspace) => workspace.id === selectedId) ?? workspaces.data?.[0];
-  const settings = useManagerWorkspaceSettings(
-    selectedWorkspace?.id,
-    !auth.isPending && canManage,
+  return (
+    <WithGlobalManagerWorkspace>
+      {(workspace) => <WorkspaceSettings workspaceId={workspace.id} />}
+    </WithGlobalManagerWorkspace>
   );
+}
 
-  if (auth.isPending) {
-    return <div className="h-48 animate-pulse rounded-2xl bg-slate-100" aria-label="Checking account" />;
+function WorkspaceSettings({ workspaceId }: { workspaceId: string }) {
+  const settings = useManagerWorkspaceSettings(workspaceId);
+  if (settings.isPending) {
+    return <div className="h-96 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading settings" />;
   }
-
-  if (!auth.user) {
-    return <p role="status">Redirecting to sign in…</p>;
-  }
-
-  if (!canManage) {
-    return (
-      <Card>
-        <CardContent className="p-6" role="alert">
-          Only workspace managers can change workspace settings.
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (workspaces.isPending) {
-    return <div className="h-48 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading workspaces" />;
-  }
-
-  if (workspaces.isError) {
-    return <p role="alert" className="text-sm text-destructive">Could not load workspaces. {workspaces.error.message}</p>;
-  }
-
-  if (workspaces.data.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-6" role="status">
-          You do not have a managed workspace to configure.
-        </CardContent>
-      </Card>
-    );
+  if (settings.isError) {
+    return <p role="alert" className="text-sm text-destructive">Could not load settings. {settings.error.message}</p>;
   }
 
   return (
@@ -72,31 +39,11 @@ export default function ManagerSettingsPage() {
           Manage workspace information and notification preferences.
         </p>
       </header>
-      <div className="max-w-sm space-y-2">
-        <Label htmlFor="workspace">Workspace</Label>
-        <Select
-          id="workspace"
-          value={selectedWorkspace?.id ?? ""}
-          onChange={(event) => setSelectedId(event.target.value)}
-        >
-          {workspaces.data.map((workspace) => (
-            <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-          ))}
-        </Select>
-      </div>
-      {settings.isPending ? (
-        <div className="h-96 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading settings" />
-      ) : settings.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          Could not load settings. {settings.error.message}
-        </p>
-      ) : (
-        <SettingsForm
-          key={settings.data.id}
-          workspaceId={settings.data.id}
-          initial={settings.data}
-        />
-      )}
+      <SettingsForm
+        key={settings.data.id}
+        workspaceId={settings.data.id}
+        initial={settings.data}
+      />
     </div>
   );
 }

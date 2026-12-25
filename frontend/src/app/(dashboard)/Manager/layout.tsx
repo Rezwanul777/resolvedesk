@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import DashboardShell from "@/components/shared-dashboard/DashboardShell";
+import { GlobalManagerWorkspaceProvider } from "@/components/manager/global-manager-workspace";
 
 export default function ManagerLayout({
   children,
@@ -8,7 +9,7 @@ export default function ManagerLayout({
 }) {
   return (
     <DashboardShell role="manager">
-      {children}
+      <GlobalManagerWorkspaceProvider>{children}</GlobalManagerWorkspaceProvider>
     </DashboardShell>
   );
 }

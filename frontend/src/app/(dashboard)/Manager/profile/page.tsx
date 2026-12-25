@@ -1,74 +1,94 @@
-
 "use client";
 
-import { Save, Camera, UserRound } from "lucide-react";
+import { useRef, useState } from "react";
+import { useCurrentUser, useUploadProfileImage } from "@/hooks/use-auth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import ManagerPageHeader from "@/components/manager/shared/ManagerPageHeader";
 
 export default function ManagerProfilePage() {
+  const { data: user, isPending, isError, error } = useCurrentUser();
+  const upload = useUploadProfileImage();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [fileError, setFileError] = useState("");
+
+  if (isPending) {
+    return <div className="h-64 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading profile" />;
+  }
+  if (isError) {
+    return <p role="alert" className="text-sm text-destructive">Could not load your profile. {error.message}</p>;
+  }
+  if (!user) {
+    return <p role="status">Redirecting to sign in…</p>;
+  }
+
+  const initials = user.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+
   return (
-    <div className="space-y-7">
-      <ManagerPageHeader
-        title="My Profile"
-        description="Manage your personal information and account details."
-      />
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardContent className="flex flex-col items-center p-7 text-center">
-            <Avatar className="size-24 border-4 border-blue-50">
-              <AvatarFallback className="bg-blue-950 text-2xl font-bold text-white">
-                MA
-              </AvatarFallback>
-            </Avatar>
-            <h2 className="mt-4 text-lg font-extrabold text-slate-950">
-              Manager Account
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">Workspace Manager</p>
-            <Button variant="outline" size="sm" className="mt-5">
-              <Camera className="mr-2 size-4" /> Change Photo
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold text-slate-950">My Profile</h1>
+        <p className="mt-1 text-sm text-slate-600">Account details returned by the authenticated profile endpoint.</p>
+      </header>
+      <Card>
+        <CardHeader><CardTitle>Personal information</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <Avatar className="size-20">
+            {user.imageUrl && <AvatarImage src={user.imageUrl} alt={`${user.name}'s profile`} />}
+            <AvatarFallback>{initials || "U"}</AvatarFallback>
+          </Avatar>
+          <div className="flex flex-col items-start gap-2">
+            <Button type="button" variant="outline" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>
+              {upload.isPending ? "Uploading…" : "Change photo"}
             </Button>
-          </CardContent>
-        </Card>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Choose profile photo"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+                  setFileError("Choose an image no larger than 5 MB.");
+                  return;
+                }
+                setFileError("");
+                upload.mutate(file);
+              }}
+            />
+            {(fileError || upload.isError) && (
+              <p role="alert" className="text-sm text-destructive">{fileError || upload.error?.message || "Could not upload the photo."}</p>
+            )}
+            {upload.isSuccess && <p role="status" className="text-sm text-emerald-700">Profile photo updated.</p>}
+          </div>
+          <dl className="grid flex-1 gap-4 sm:grid-cols-2">
+            <ProfileValue label="Full name" value={user.name} />
+            <ProfileValue label="Email address" value={user.email} />
+            <ProfileValue label="Role" value={user.role.replace(/_/g, " ")} />
+            <ProfileValue label="Account status" value={user.status ?? "Unknown"} />
+          </dl>
+        </CardContent>
+      </Card>
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        Name and email editing are unavailable because the backend has no profile update route. Profile photo upload uses the existing backend endpoint.
+      </p>
+    </div>
+  );
+}
 
-        <Card className="rounded-2xl border-slate-200 shadow-sm lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <UserRound size={19} /> Personal Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Full Name</Label>
-                <Input defaultValue="Manager Account" />
-              </div>
-              <div className="space-y-2">
-                <Label>Email Address</Label>
-                <Input defaultValue="manager@example.com" type="email" />
-              </div>
-              <div className="space-y-2">
-                <Label>Phone Number</Label>
-                <Input placeholder="Enter phone number" />
-              </div>
-              <div className="space-y-2">
-                <Label>Job Title</Label>
-                <Input defaultValue="Support Manager" />
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 pt-4">
-              <Button className="bg-blue-950 hover:bg-blue-900">
-                <Save className="mr-2 size-4" /> Save Profile
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+function ProfileValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-1 font-medium text-slate-900">{value}</dd>
     </div>
   );
 }

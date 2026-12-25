@@ -13,6 +13,7 @@ import {
   signUp,
   verifyEmail,
 } from "@/lib/auth-api";
+import { uploadProfileImage } from "@/lib/user-api";
 import { currentNextPath } from "@/lib/next-path";
 import type { User } from "@/types/auth";
 
@@ -98,5 +99,13 @@ export function useSignOut() {
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
       router.push("/");
     },
+  });
+}
+
+export function useUploadProfileImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadProfileImage,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
   });
 }

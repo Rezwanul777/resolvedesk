@@ -1,19 +1,6 @@
 
-import ManagerDetailPage from "@/components/manager/pages/ManagerDetailPage";
+import { ManagerUnavailable } from "@/components/manager/global-manager-workspace";
 
-type Props = {
-  params: Promise<{ customerId: string }>;
-};
-
-export default async function CustomerDetailsPage({ params }: Props) {
-  const { customerId } = await params;
-
-  return (
-    <ManagerDetailPage
-      title="Customer Details"
-      description="Review customer profile and ticket history."
-      id={customerId}
-      type="Customer"
-    />
-  );
+export default function CustomerDetailsPage() {
+  return <ManagerUnavailable title="Customer details unavailable" description="The backend does not provide manager-authorized customer detail data." />;
 }

@@ -1,5 +1,5 @@
 
-import ManagerDetailPage from "@/components/manager/pages/ManagerDetailPage";
+import { GlobalManagerTicketDetail } from "@/components/manager/global-manager-ticket-detail";
 
 type Props = {
   params: Promise<{ ticketId: string }>;
@@ -8,12 +8,5 @@ type Props = {
 export default async function TicketDetailsPage({ params }: Props) {
   const { ticketId } = await params;
 
-  return (
-    <ManagerDetailPage
-      title="Ticket Details"
-      description="Review ticket information and support activity."
-      id={ticketId}
-      type="Ticket"
-    />
-  );
+  return <GlobalManagerTicketDetail ticketId={ticketId} />;
 }

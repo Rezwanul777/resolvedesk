@@ -4,7 +4,6 @@ import { ArrowLeft, Clock3, UserRound, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import ManagerPageHeader from "../shared/ManagerPageHeader";
 
 type Props = {
   title: string;
@@ -21,14 +20,18 @@ export default function ManagerDetailPage({
 }: Props) {
   return (
     <div className="space-y-7">
-      <ManagerPageHeader title={title} description={description}>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-950">{title}</h1>
+          <p className="mt-1 text-sm text-slate-600">{description}</p>
+        </div>
         <Button asChild variant="outline">
           <Link href="../">
             <ArrowLeft className="mr-2 size-4" />
             Back
           </Link>
         </Button>
-      </ManagerPageHeader>
+      </header>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="rounded-2xl border-slate-200 shadow-sm lg:col-span-2">

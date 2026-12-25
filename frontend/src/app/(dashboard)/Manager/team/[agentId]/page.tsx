@@ -1,19 +1,6 @@
 
-import ManagerDetailPage from "@/components/manager/pages/ManagerDetailPage";
+import { ManagerUnavailable } from "@/components/manager/global-manager-workspace";
 
-type Props = {
-  params: Promise<{ agentId: string }>;
-};
-
-export default async function AgentDetailsPage({ params }: Props) {
-  const { agentId } = await params;
-
-  return (
-    <ManagerDetailPage
-      title="Agent Details"
-      description="Review agent profile and workload."
-      id={agentId}
-      type="Agent"
-    />
-  );
+export default function AgentDetailsPage() {
+  return <ManagerUnavailable title="Agent details unavailable" description="The backend does not provide manager-authorized staff profile or workload data." />;
 }
