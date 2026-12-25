@@ -1,33 +1,43 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/lib/notifications-api";
 
-export type Notification = { id: string; title: string; href: string; read: boolean };
+export const notificationKeys = {
+  all: ["notifications"] as const,
+  list: (limit: number, unreadOnly: boolean) => ["notifications", limit, unreadOnly] as const,
+};
 
-// Backend route na howa porjonto mock data
-const mock: Omit<Notification, "read">[] = [
-  { id: "1", title: "New reply on NORTHWIND-00042", href: "/businesses" },
-  { id: "2", title: "NORTHWIND-00039 is now Resolved", href: "/businesses" },
-];
-const KEY = "rd-read-notifications";
-const readIds = (): string[] => JSON.parse(localStorage.getItem(KEY) ?? "[]");
-
-export function useNotifications() {
+/**
+ * The signed-in person's notifications. It checks again every 15 seconds and when the window is
+ * focused: this stands in for live updates until the backend sends them over a socket.
+ */
+export function useNotifications(enabled: boolean, limit = 50, unreadOnly = false) {
   return useQuery({
-    queryKey: ["notifications"],
-    queryFn: async (): Promise<Notification[]> => {
-      const ids = readIds();
-      return mock.map((n) => ({ ...n, read: ids.includes(n.id) }));
-    },
+    queryKey: notificationKeys.list(limit, unreadOnly),
+    queryFn: () => listNotifications({ limit, unreadOnly }),
+    enabled,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 
 export function useMarkRead() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      localStorage.setItem(KEY, JSON.stringify([...new Set([...readIds(), id])]));
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    mutationFn: markNotificationRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export function useMarkAllRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markAllNotificationsRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }

@@ -4,13 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import {
+  forgotPassword,
   getCurrentUser,
+  resetPassword,
   signIn,
   signOut,
   googleSignIn,
   signUp,
   verifyEmail,
 } from "@/lib/auth-api";
+import { currentNextPath } from "@/lib/next-path";
 import type { User } from "@/types/auth";
 
 export const authKeys = {
@@ -34,7 +37,7 @@ export function useSignIn() {
     mutationFn: signIn,
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
 }
@@ -51,7 +54,7 @@ export function useGoogleSignIn() {
     mutationFn: (idToken?: string) => googleSignIn(idToken),
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
 }
@@ -70,9 +73,17 @@ export function useVerifyEmail() {
     mutationFn: verifyEmail,
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: forgotPassword });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: resetPassword });
 }
 
 export function useSignOut() {

@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
 import { ThemeToggle } from "./providers/theme-toggle";
-import { NotificationBell } from "./notification/notification-bell";
 
 const publicLinks = [
   { href: "/#features", label: "Features" },
@@ -40,13 +40,13 @@ export function SiteHeader() {
           ) : user ? (
             <>
               <NotificationBell />
-              {/* <Button variant="ghost" asChild>
+              <Button variant="ghost" asChild>
                 {user.role === "ADMIN" ? (
                   <Link href="/platform/businesses">Platform</Link>
                 ) : (
                   <Link href="/businesses">My businesses</Link>
                 )}
-              </Button> */}
+              </Button>
               <span className="flex items-center gap-2.5 pr-1 text-[15px] font-medium">
                 <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-teal-300 dark:text-navy">
                   {user.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}

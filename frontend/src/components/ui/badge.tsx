@@ -13,6 +13,7 @@ const badgeVariants = cva(
         warning: "bg-amber-100 text-amber-800",
         danger: "bg-red-100 text-red-700",
         info: "bg-violet-100 text-violet-700",
+        success: "bg-green-100 text-green-800",
       },
     },
     defaultVariants: { variant: "default" },

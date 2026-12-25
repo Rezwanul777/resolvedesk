@@ -27,6 +27,8 @@ export type Membership = {
 
 /** What anyone may see about a business without signing in. */
 export type PublicWorkspace = {
+  /** Needed by the customer screens, which call routes under /workspaces/{id}. */
+  id: string;
   name: string;
   slug: string;
 };

@@ -48,7 +48,35 @@ const DEMO_ADMIN: StoredUser = {
   emailVerified: true,
 };
 
-const DEMO_USERS = [DEMO_USER, DEMO_MANAGER, DEMO_ADMIN];
+// A support agent of the demo business.
+const DEMO_AGENT: StoredUser = {
+  id: "demo-priya",
+  name: "Priya Nair",
+  email: "priya@example.com",
+  password: "password123",
+  role: "AGENT",
+  emailVerified: true,
+};
+
+// Two more customers, so the agent inbox has different requesters.
+const DEMO_OMAR: StoredUser = {
+  id: "demo-omar",
+  name: "Omar K.",
+  email: "omar@example.com",
+  password: "password123",
+  role: "CUSTOMER",
+  emailVerified: true,
+};
+const DEMO_LINA: StoredUser = {
+  id: "demo-lina",
+  name: "Lina S.",
+  email: "lina@example.com",
+  password: "password123",
+  role: "CUSTOMER",
+  emailVerified: true,
+};
+
+const DEMO_USERS = [DEMO_USER, DEMO_MANAGER, DEMO_ADMIN, DEMO_AGENT, DEMO_OMAR, DEMO_LINA];
 
 export const DEMO_CREDENTIALS = {
   email: DEMO_USER.email,
@@ -57,6 +85,10 @@ export const DEMO_CREDENTIALS = {
 export const DEMO_MANAGER_CREDENTIALS = {
   email: DEMO_MANAGER.email,
   password: DEMO_MANAGER.password,
+};
+export const DEMO_AGENT_CREDENTIALS = {
+  email: DEMO_AGENT.email,
+  password: DEMO_AGENT.password,
 };
 export const DEMO_ADMIN_CREDENTIALS = {
   email: DEMO_ADMIN.email,
@@ -79,6 +111,12 @@ function readUsers(): StoredUser[] {
 /** Used by the other mock files to look people up by email. */
 export function findMockUserByEmail(email: string): User | null {
   const found = readUsers().find((u) => u.email === email.trim().toLowerCase());
+  return found ? toUser(found) : null;
+}
+
+/** Used by the other mock files to look people up by id. */
+export function findMockUserById(id: string): User | null {
+  const found = readUsers().find((u) => u.id === id);
   return found ? toUser(found) : null;
 }
 
@@ -174,6 +212,34 @@ export async function verifyEmail(input: VerifyEmailInput): Promise<User> {
   window.localStorage.removeItem(PENDING_KEY);
   window.localStorage.setItem(SESSION_KEY, pending.email);
   return toUser(pending);
+}
+
+export async function forgotPassword(input: { email: string }): Promise<void> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  const found = readUsers().find((u) => u.email === email);
+  if (!found) throw new ApiError("No account uses this email.", { status: 404 });
+  if (!found.password) {
+    throw new ApiError("This account uses Google. Sign in with Google instead.", { status: 400 });
+  }
+}
+
+export async function resetPassword(input: {
+  email: string;
+  otp: string;
+  newPassword: string;
+}): Promise<void> {
+  await wait();
+  const email = input.email.trim().toLowerCase();
+  if (input.otp !== DEMO_OTP) {
+    throw new ApiError("The reset code is invalid or expired.", { status: 400 });
+  }
+  const users = readUsers();
+  const index = users.findIndex((u) => u.email === email);
+  if (index === -1) throw new ApiError("No account uses this email.", { status: 404 });
+  users[index] = { ...users[index], password: input.newPassword };
+  // Save the full list so the demo users keep their new password too.
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
 }
 
 export async function signOut(): Promise<void> {

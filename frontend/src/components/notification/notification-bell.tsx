@@ -13,9 +13,10 @@ import {
 import { useMarkRead, useNotifications } from "@/hooks/use-notifications";
 
 export function NotificationBell() {
-  const { data = [] } = useNotifications();
+  const { data } = useNotifications(true, 5);
   const markRead = useMarkRead();
-  const unread = data.filter((n) => !n.read).length;
+  const notifications = data?.items ?? [];
+  const unread = data?.unreadCount ?? 0;
 
   return (
     <DropdownMenu>
@@ -30,8 +31,8 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        {data.length === 0 && <p className="p-3 text-sm">No notifications yet</p>}
-        {data.map((n) => (
+        {notifications.length === 0 && <p className="p-3 text-sm">No notifications yet</p>}
+        {notifications.map((n) => (
           <DropdownMenuItem key={n.id} asChild>
             <Link href={n.href} onClick={() => markRead.mutate(n.id)} className={n.read ? "opacity-60" : "font-semibold"}>
               {n.title}

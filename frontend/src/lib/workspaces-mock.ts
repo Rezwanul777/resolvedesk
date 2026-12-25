@@ -3,8 +3,9 @@
  * Switched on by NEXT_PUBLIC_USE_MOCK_API (see src/lib/workspaces-api.ts).
  */
 import { ApiError } from "@/lib/api-client";
-import { findMockUserByEmail } from "@/lib/auth-mock";
+import { findMockUserByEmail, findMockUserById } from "@/lib/auth-mock";
 import type { User } from "@/types/auth";
+import type { InviteInput, Invitation, MemberRow, StaffRole } from "@/types/manager";
 import type {
   AdminCreateWorkspaceInput,
   AdminWorkspace,
@@ -22,6 +23,8 @@ type StoredMember = {
   userId: string | null;
   /** Set when the person was invited by email and has not signed up yet. */
   invitedEmail: string | null;
+  /** The secret part of the invitation link (/invite/<token>). */
+  inviteToken?: string;
   roles: WorkspaceRole[];
 };
 
@@ -46,13 +49,25 @@ const SEED: Db = {
   members: [
     { workspaceId: "ws-northwind", userId: "demo-sam", invitedEmail: null, roles: ["MANAGER"] },
     { workspaceId: "ws-northwind", userId: "demo-maya", invitedEmail: null, roles: ["CUSTOMER"] },
+    { workspaceId: "ws-northwind", userId: "demo-priya", invitedEmail: null, roles: ["AGENT"] },
+    { workspaceId: "ws-northwind", userId: "demo-omar", invitedEmail: null, roles: ["CUSTOMER"] },
+    { workspaceId: "ws-northwind", userId: "demo-lina", invitedEmail: null, roles: ["CUSTOMER"] },
   ],
 };
 
 function readDb(): Db {
   try {
     const raw = window.localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw) as Db;
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      // Data saved by an earlier step lacks the newer demo people: add them.
+      for (const seed of SEED.members) {
+        if (!db.members.some((m) => m.workspaceId === seed.workspaceId && m.userId === seed.userId)) {
+          db.members.push(structuredClone(seed));
+        }
+      }
+      return db;
+    }
   } catch {
     /* fall through to the seed */
   }
@@ -104,9 +119,18 @@ export async function getMyWorkspaces(currentUser: User | null | undefined): Pro
   await wait(300);
   const user = requireUser(currentUser);
   const db = readDb();
-  const mine = db.members.filter(
-    (m) => m.userId === user.id || (m.invitedEmail && m.invitedEmail === user.email),
-  );
+  // Someone invited by email who has now signed up joins the business.
+  let claimed = false;
+  for (const m of db.members) {
+    if (!m.userId && m.invitedEmail?.toLowerCase() === user.email.toLowerCase()) {
+      m.userId = user.id;
+      m.invitedEmail = null;
+      delete m.inviteToken;
+      claimed = true;
+    }
+  }
+  if (claimed) writeDb(db);
+  const mine = db.members.filter((m) => m.userId === user.id);
   return mine.flatMap((m) => {
     const workspace = db.workspaces.find((w) => w.id === m.workspaceId);
     return workspace ? [{ workspace, roles: m.roles }] : [];
@@ -148,7 +172,7 @@ export async function getPublicWorkspace(slug: string): Promise<PublicWorkspace>
   if (!found || !found.portalEnabled || found.status !== "ACTIVE") {
     throw new ApiError("Business not found.", { status: 404, code: "WORKSPACE_NOT_FOUND" });
   }
-  return { name: found.name, slug: found.slug };
+  return { id: found.id, name: found.name, slug: found.slug };
 }
 
 /** GET /admin/workspaces  (super admin only) */
@@ -228,6 +252,203 @@ export async function setWorkspaceStatus(
   const workspace = db.workspaces.find((w) => w.id === id);
   if (!workspace) throw new ApiError("Business not found.", { status: 404 });
   workspace.status = status;
+  writeDb(db);
+  return workspace;
+}
+
+/** Used by tickets-mock.ts: look a business up by id. */
+export function findWorkspaceById(id: string): Workspace | null {
+  return readDb().workspaces.find((w) => w.id === id) ?? null;
+}
+
+/**
+ * Used by tickets-mock.ts. The real backend does this on sign-up through a business
+ * link or on the first request: a person who asks a business for help becomes its Customer.
+ */
+export function ensureCustomerMembership(workspaceId: string, userId: string) {
+  const db = readDb();
+  if (db.members.some((m) => m.workspaceId === workspaceId && m.userId === userId)) return;
+  db.members.push({ workspaceId, userId, invitedEmail: null, roles: ["CUSTOMER"] });
+  writeDb(db);
+}
+
+export type StaffMember = { id: string; name: string; roles: WorkspaceRole[] };
+
+/** The people who can work tickets in a business (agents and managers). */
+export function getStaffMembers(workspaceId: string): StaffMember[] {
+  return readDb().members.flatMap((m) => {
+    if (m.workspaceId !== workspaceId || !m.userId) return [];
+    if (!m.roles.includes("AGENT") && !m.roles.includes("MANAGER")) return [];
+    const user = findMockUserById(m.userId);
+    return user ? [{ id: user.id, name: user.name, roles: m.roles }] : [];
+  });
+}
+
+/** True when the person is an agent or manager of the business. */
+export function isStaffOf(workspaceId: string, userId: string): boolean {
+  return getStaffMembers(workspaceId).some((m) => m.id === userId);
+}
+
+// ---- Manager: members, invitations and business settings ------------------------------
+
+/** True when the person is a Manager of the business. */
+export function isManagerOf(workspaceId: string, userId: string): boolean {
+  return readDb().members.some(
+    (m) => m.workspaceId === workspaceId && m.userId === userId && m.roles.includes("MANAGER"),
+  );
+}
+
+const STAFF_ROLES: WorkspaceRole[] = ["AGENT", "MANAGER"];
+const staffRoleOf = (roles: WorkspaceRole[]): StaffRole | null =>
+  roles.includes("MANAGER") ? "MANAGER" : roles.includes("AGENT") ? "AGENT" : null;
+const memberId = (m: StoredMember) => m.userId ?? `invite:${m.invitedEmail}`;
+const sameMember = (m: StoredMember, workspaceId: string, id: string) =>
+  m.workspaceId === workspaceId && memberId(m) === id;
+
+function toRow(m: StoredMember): MemberRow | null {
+  const role = staffRoleOf(m.roles);
+  if (!role) return null;
+  const user = m.userId ? findMockUserById(m.userId) : null;
+  return {
+    id: memberId(m),
+    name: user?.name ?? null,
+    email: user?.email ?? m.invitedEmail ?? "",
+    role,
+    status: m.userId ? "ACTIVE" : "INVITED",
+    inviteLink: !m.userId && m.inviteToken ? `/invite/${m.inviteToken}` : undefined,
+  };
+}
+
+/** GET /workspaces/:wid/members  (staff and pending invitations; customers are not listed) */
+export function listStaffRows(workspaceId: string): MemberRow[] {
+  return readDb()
+    .members.filter((m) => m.workspaceId === workspaceId)
+    .flatMap((m) => {
+      const row = toRow(m);
+      return row ? [row] : [];
+    });
+}
+
+function countManagers(db: Db, workspaceId: string) {
+  return db.members.filter((m) => m.workspaceId === workspaceId && m.roles.includes("MANAGER")).length;
+}
+
+/** POST /workspaces/:wid/members/invite */
+export function inviteStaff(workspaceId: string, input: InviteInput): MemberRow {
+  const db = readDb();
+  const email = input.email.trim().toLowerCase();
+  const user = findMockUserByEmail(email);
+  const existing = db.members.find(
+    (m) => m.workspaceId === workspaceId && (user ? m.userId === user.id : m.invitedEmail === email),
+  );
+  if (existing && staffRoleOf(existing.roles)) {
+    throw new ApiError("This person is already on the team.", {
+      status: 409,
+      fields: { email: "This person is already on the team." },
+    });
+  }
+  let member = existing;
+  if (!member) {
+    member = {
+      workspaceId,
+      userId: user?.id ?? null,
+      invitedEmail: user ? null : email,
+      // Only people without an account need the link.
+      inviteToken: user ? undefined : crypto.randomUUID().replace(/-/g, "").slice(0, 24),
+      roles: [],
+    };
+    db.members.push(member);
+  }
+  member.roles = [...member.roles.filter((r) => !STAFF_ROLES.includes(r)), input.role];
+  writeDb(db);
+  return toRow(member)!;
+}
+
+/** PATCH /workspaces/:wid/members/:id  { role } */
+export function setStaffRole(workspaceId: string, id: string, role: StaffRole): MemberRow {
+  const db = readDb();
+  const member = db.members.find((m) => sameMember(m, workspaceId, id));
+  if (!member || !staffRoleOf(member.roles)) throw new ApiError("Member not found.", { status: 404 });
+  if (member.roles.includes("MANAGER") && role !== "MANAGER" && countManagers(db, workspaceId) <= 1) {
+    throw new ApiError("A business needs at least one Manager. Make someone else a Manager first.", {
+      status: 409,
+      code: "LAST_MANAGER",
+    });
+  }
+  member.roles = [...member.roles.filter((r) => !STAFF_ROLES.includes(r)), role];
+  writeDb(db);
+  return toRow(member)!;
+}
+
+/** DELETE /workspaces/:wid/members/:id  (removes the staff role, keeps the person as a customer) */
+export function removeStaff(workspaceId: string, id: string): void {
+  const db = readDb();
+  const member = db.members.find((m) => sameMember(m, workspaceId, id));
+  if (!member || !staffRoleOf(member.roles)) throw new ApiError("Member not found.", { status: 404 });
+  if (member.roles.includes("MANAGER") && countManagers(db, workspaceId) <= 1) {
+    throw new ApiError("A business needs at least one Manager. Make someone else a Manager first.", {
+      status: 409,
+      code: "LAST_MANAGER",
+    });
+  }
+  member.roles = member.roles.filter((r) => !STAFF_ROLES.includes(r));
+  if (member.roles.length === 0 && !member.userId) {
+    db.members = db.members.filter((m) => m !== member);
+  } else if (member.roles.length === 0) {
+    member.roles = ["CUSTOMER"];
+  }
+  writeDb(db);
+}
+
+/** POST /workspaces/:wid/members/:id/resend-invite */
+export function resendInvite(workspaceId: string, id: string): MemberRow {
+  const member = readDb().members.find((m) => sameMember(m, workspaceId, id));
+  const row = member ? toRow(member) : null;
+  if (!row || row.status !== "INVITED") throw new ApiError("There is no pending invitation.", { status: 404 });
+  return row;
+}
+
+/** GET /invitations/:token  (anyone with the link) */
+export function getInvitationByToken(token: string): Invitation {
+  const db = readDb();
+  const member = db.members.find((m) => m.inviteToken === token && !m.userId);
+  const workspace = member && db.workspaces.find((w) => w.id === member.workspaceId);
+  const role = member && staffRoleOf(member.roles);
+  if (!member || !workspace || !role) {
+    throw new ApiError("This invitation link is not valid any more.", { status: 404, code: "INVITATION_NOT_FOUND" });
+  }
+  return { workspaceName: workspace.name, workspaceSlug: workspace.slug, role, email: member.invitedEmail ?? "" };
+}
+
+/** POST /invitations/:token/accept  (must be signed in with the invited email) */
+export function acceptInvitationByToken(token: string, user: { id: string; email: string }): Invitation {
+  const invitation = getInvitationByToken(token);
+  if (invitation.email !== user.email) {
+    throw new ApiError(`This invitation was sent to ${invitation.email}. Sign in with that email to accept it.`, {
+      status: 403,
+      code: "INVITATION_EMAIL_MISMATCH",
+    });
+  }
+  const db = readDb();
+  const member = db.members.find((m) => m.inviteToken === token)!;
+  member.userId = user.id;
+  member.invitedEmail = null;
+  delete member.inviteToken;
+  writeDb(db);
+  return invitation;
+}
+
+/** PATCH /workspaces/:wid  (name, time zone, portal switch) */
+export function updateWorkspaceFields(
+  workspaceId: string,
+  patch: Partial<Pick<Workspace, "name" | "timeZone" | "portalEnabled">>,
+): Workspace {
+  const db = readDb();
+  const workspace = db.workspaces.find((w) => w.id === workspaceId);
+  if (!workspace) throw new ApiError("Business not found.", { status: 404 });
+  if (patch.name !== undefined) workspace.name = patch.name.trim();
+  if (patch.timeZone !== undefined) workspace.timeZone = patch.timeZone;
+  if (patch.portalEnabled !== undefined) workspace.portalEnabled = patch.portalEnabled;
   writeDb(db);
   return workspace;
 }

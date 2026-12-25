@@ -8,7 +8,7 @@ import type { Role } from "@/types/auth";
 
 /**
  * Use at the top of a page that needs a signed-in person.
- * Sends signed-out visitors to /sign-in. Pass a role to also require it.
+ * Sends signed-out visitors to /sign-in (and back here afterwards). Pass a role to also require it.
  *   const { user, isPending, allowed } = useRequireUser("ADMIN");
  */
 export function useRequireUser(role?: Role) {
@@ -16,7 +16,11 @@ export function useRequireUser(role?: Role) {
   const { data: user, isPending } = useCurrentUser();
 
   useEffect(() => {
-    if (!isPending && !user) router.replace("/sign-in");
+    if (!isPending && !user) {
+      // Remember where the person was going so sign-in can bring them back.
+      const here = window.location.pathname + window.location.search;
+      router.replace(`/sign-in?next=${encodeURIComponent(here)}`);
+    }
   }, [isPending, user, router]);
 
   return {
