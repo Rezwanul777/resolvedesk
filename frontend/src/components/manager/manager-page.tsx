@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Lock, SearchX } from "lucide-react";
 
+import { usePayNow } from "@/components/payment/use-pay-now";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import type { PublicWorkspace } from "@/types/workspace";
 export type ManagerSection =
   | "dashboard"
   | "tickets"
+  | "approvals"
   | "members"
   | "teams"
   | "categories"
@@ -24,6 +26,7 @@ export type ManagerSection =
 const NAV: { key: ManagerSection; label: string; path: string }[] = [
   { key: "dashboard", label: "Dashboard", path: "/manager" },
   { key: "tickets", label: "All tickets", path: "/agent" },
+  { key: "approvals", label: "Priority approvals", path: "/manager/approvals" },
   { key: "members", label: "Team members", path: "/manager/members" },
   { key: "teams", label: "Teams", path: "/manager/teams" },
   { key: "categories", label: "Categories", path: "/manager/categories" },
@@ -48,6 +51,7 @@ type Props = {
  */
 export function ManagerPage({ slug, active, title, subtitle, actions, children }: Props) {
   const { loading, business, isManager } = useStaffBusiness(slug);
+  const pay = usePayNow();
 
   let body: React.ReactNode;
   if (loading) {
@@ -93,6 +97,15 @@ export function ManagerPage({ slug, active, title, subtitle, actions, children }
           </div>
           {actions}
         </div>
+        {business.data.status === "PENDING_PAYMENT" && (
+          <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950">
+            <p className="text-[15px]">
+              <strong>The setup fee is not paid yet.</strong> Customers cannot reach {business.data.name} until it is paid. You can keep setting up meanwhile.
+              {pay.error && <span className="block text-destructive">{pay.error}</span>}
+            </p>
+            <Button disabled={pay.pending} onClick={() => pay.payNow(business.data!.id)}>Pay with bKash</Button>
+          </div>
+        )}
         {children({ business: business.data })}
       </>
     );

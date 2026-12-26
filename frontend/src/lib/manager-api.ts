@@ -5,6 +5,7 @@ import type { SavedReply } from "@/types/agent";
 import type {
   BusinessSettings,
   Dashboard,
+  DashboardFilters,
   DashboardPeriod,
   DeadlinePolicy,
   Invitation,
@@ -103,8 +104,8 @@ export const deleteSavedReply = (id: string, replyId: string): Promise<SavedRepl
     ? mock.deleteSavedReply(id, replyId)
     : request(`${ws(id)}/saved-replies/${encodeURIComponent(replyId)}`, { method: "DELETE" });
 
-export const getDashboard = (id: string, period: DashboardPeriod): Promise<Dashboard> =>
-  USE_MOCK_API ? mock.getDashboard(id, period) : request(`${ws(id)}/dashboard`, { query: { period } });
+export const getDashboard = (id: string, period: DashboardPeriod, filters: DashboardFilters = {}): Promise<Dashboard> =>
+  USE_MOCK_API ? mock.getDashboard(id, period, filters) : request(`${ws(id)}/dashboard`, { query: { period, ...filters } });
 
 export const getInvitation = (token: string): Promise<Invitation> =>
   USE_MOCK_API ? mock.getInvitation(token) : request(`/invitations/${encodeURIComponent(token)}`);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Inbox, Search } from "lucide-react";
@@ -11,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useStaffTickets } from "@/hooks/use-agent";
+import { useStaffMembers, useStaffTickets } from "@/hooks/use-agent";
+import { useCategories } from "@/hooks/use-tickets";
+import { DEADLINE_LABEL_TEXT, deadlineLabel, type NextDue } from "@/types/ai";
 import { cn } from "@/lib/utils";
 import type { InboxView } from "@/types/agent";
 import {
@@ -22,6 +25,21 @@ import {
 } from "@/types/ticket";
 
 const PAGE_SIZE = 10;
+
+/** "Due soon, in 40 min" with an icon-free text label, so colour is never the only signal. */
+function NextDueText({ due }: { due: NextDue | null }) {
+  const [now] = useState(() => Date.now());
+  if (!due) return <span className="text-sm text-muted-foreground">No deadline running</span>;
+  const label = deadlineLabel(due.dueAt, due.warnMinutes, now);
+  const mins = Math.abs(Math.round((new Date(due.dueAt).getTime() - now) / 60_000));
+  const span = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h` : `${Math.floor(mins / 1440)} d`;
+  return (
+    <span className={cn("text-sm font-semibold", label === "OVERDUE" ? "text-red-700" : label === "DUE_SOON" ? "text-amber-800" : "text-muted-foreground")}>
+      {due.kind === "FIRST_REPLY" ? "First reply" : "Resolution"}: {DEADLINE_LABEL_TEXT[label]}
+      {label === "OVERDUE" ? ` by ${span}` : `, ${span} left`}
+    </span>
+  );
+}
 const VIEWS: { value: InboxView; label: string }[] = [
   { value: "all", label: "All tickets" },
   { value: "unassigned", label: "Unassigned" },
@@ -37,9 +55,13 @@ function Inbox_({ slug, workspaceId, businessName }: { slug: string; workspaceId
   const view = VIEWS.find((v) => v.value === params.get("view"))?.value ?? "all";
   const status = STATUS_ORDER.find((s) => s === params.get("status"));
   const priority = PRIORITY_ORDER.find((p) => p === params.get("priority"));
+  const categoryId = params.get("category") ?? undefined;
+  const assigneeId = params.get("owner") ?? undefined;
   const search = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
-  const tickets = useStaffTickets(workspaceId, { page, limit: PAGE_SIZE, view, status, priority, search: search || undefined });
+  const tickets = useStaffTickets(workspaceId, { page, limit: PAGE_SIZE, view, status, priority, categoryId, assigneeId, search: search || undefined });
+  const categories = useCategories(workspaceId);
+  const staff = useStaffMembers(workspaceId);
 
   function go(next: Record<string, string | number | undefined>) {
     const sp = new URLSearchParams(params.toString());
@@ -54,13 +76,16 @@ function Inbox_({ slug, workspaceId, businessName }: { slug: string; workspaceId
     router.replace(qs ? `${pathname}?${qs}` : pathname);
   }
 
-  const filtered = !!status || !!priority || !!search;
+  const filtered = !!status || !!priority || !!search || !!categoryId || !!assigneeId;
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <p className="text-sm font-semibold text-muted-foreground">{businessName}</p>
-        <h1 className="text-[30px] font-bold leading-tight">Agent inbox</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[30px] font-bold leading-tight">Agent inbox</h1>
+          <Link href={`/b/${slug}/agent/articles`} className="text-[15px] font-semibold text-primary hover:underline">Help articles</Link>
+        </div>
       </div>
 
       <div role="tablist" aria-label="Ticket views" className="flex flex-wrap gap-2">
@@ -106,8 +131,20 @@ function Inbox_({ slug, workspaceId, businessName }: { slug: string; workspaceId
             <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
           ))}
         </Select>
+        <Select aria-label="Filter by category" className="w-44" value={categoryId ?? ""} onChange={(e) => go({ category: e.target.value })}>
+          <option value="">All categories</option>
+          {(categories.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </Select>
+        <Select aria-label="Filter by owner" className="w-44" value={assigneeId ?? ""} onChange={(e) => go({ owner: e.target.value })}>
+          <option value="">Any owner</option>
+          {(staff.data ?? []).map((m) => (
+            <option key={m.id} value={m.id}>{m.name}</option>
+          ))}
+        </Select>
         {filtered && (
-          <Button variant="ghost" onClick={() => go({ status: "", priority: "", q: "" })}>
+          <Button variant="ghost" onClick={() => go({ status: "", priority: "", q: "", category: "", owner: "" })}>
             Clear filters
           </Button>
         )}
@@ -149,6 +186,7 @@ function Inbox_({ slug, workspaceId, businessName }: { slug: string; workspaceId
                           {t.assignee ? `Assigned to ${t.assignee.name}` : "Unassigned"} · Updated{" "}
                           {new Date(t.lastActivityAt).toLocaleDateString()}
                         </div>
+                        {(t.status !== "RESOLVED" && t.status !== "CLOSED") && <NextDueText due={t.nextDue} />}
                       </div>
                       <div className="flex items-center gap-2">
                         <PriorityBadge priority={t.priority} />

@@ -1,104 +1,101 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
 import { Loader2, Sparkles } from "lucide-react";
 
 import { PriorityBadge } from "@/components/agent/priority-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAiSuggestion } from "@/hooks/use-agent";
-import { AiSuggestion } from "@/types/ai";
-
+import { useAi, useDecideAi, useRequestAi } from "@/hooks/use-agent";
+import { AI_STATE_LABEL } from "@/types/ai";
+import { formatMinutes } from "@/types/manager";
+import type { Priority } from "@/types/ticket";
 
 /**
- * Staff-only help. It never sends, assigns or changes anything: "Use as reply draft" only puts
- * the text in the reply box, where the person reads and edits it before pressing Send.
+ * Staff-only AI priority prediction. The result is a suggestion: the priority changes only when a
+ * Manager accepts, or an agent asks and a Manager confirms. The manual priority control keeps
+ * working if the AI fails.
  */
 export function AiPanel({
-  slug,
   workspaceId,
   ticketId,
-  onUseDraft,
+  version,
+  isManager,
+  currentPriority,
 }: {
-  slug: string;
   workspaceId: string;
   ticketId: string;
-  onUseDraft: (text: string) => void;
+  version: number;
+  isManager: boolean;
+  currentPriority: Priority;
 }) {
-  const ask = useAiSuggestion();
-  const [result, setResult] = useState<AiSuggestion | null>(null);
-  const [used, setUsed] = useState(false);
+  const ai = useAi(workspaceId, ticketId, true);
+  const request = useRequestAi(workspaceId, ticketId);
+  const decide = useDecideAi(workspaceId, ticketId);
 
-  function run() {
-    setUsed(false);
-    ask.mutate({ workspaceId, ticketId }, { onSuccess: setResult });
-  }
+  // The Manager switched AI off: the panel disappears.
+  if (ai.isError && (ai.error as { code?: string }).code === "AI_DISABLED") return null;
+
+  const item = ai.data?.item ?? null;
+  const p = item?.payload ?? null;
+  const busy = request.isPending || item?.state === "QUEUED_OR_RUNNING";
+  const same = !!p && p.priority === currentPriority;
+  const go = (action: "accept" | "dismiss" | "request_change") =>
+    decide.mutate({ decision: { action }, expectedVersion: ai.data?.ticketVersion ?? version });
 
   return (
     <Card>
-      <CardContent className="flex flex-col gap-3 p-5">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-          <Sparkles className="size-4" aria-hidden="true" /> AI suggestion
-        </h2>
+      <CardContent className="flex flex-col gap-2.5 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <Sparkles className="size-4" aria-hidden="true" /> AI priority suggestion
+          </h2>
+          <span className="text-xs font-semibold text-muted-foreground" role="status">
+            {item ? AI_STATE_LABEL[item.state] : "Not requested"}
+          </span>
+        </div>
 
-        {!result && (
-          <p className="text-sm text-muted-foreground">
-            Get a summary, a reply draft and a priority idea. You stay in charge: nothing is sent or changed for you.
-          </p>
-        )}
+        {!item && <p className="text-sm text-muted-foreground">Ask the AI which priority fits. You stay in charge: nothing changes until a person decides.</p>}
+        {item?.state === "FAILED" && <p role="alert" className="text-sm text-destructive">{item.error ?? "It did not work."} You can still set the priority by hand.</p>}
+        {item?.state === "OUTDATED" && <p className="text-sm text-muted-foreground">New customer text arrived. Ask again before you act on this.</p>}
+        {decide.isError && <p role="alert" className="rounded-md bg-red-50 p-2.5 text-sm text-red-900">{decide.error.message}</p>}
 
-        {ask.isError && <p role="alert" className="text-sm text-destructive">{ask.error.message}</p>}
-
-        {result && (
-          <div className="flex flex-col gap-3" aria-live="polite">
-            <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900">
-              Made by AI. Check it before you use it.
-            </p>
-            <div>
-              <h3 className="text-sm font-semibold">Summary</h3>
-              <p className="text-[15px]">{result.summary}</p>
+        {p && item && (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold text-amber-900">AI suggestion. Check it before you use it.</p>
+            <div className="flex items-center gap-2">
+              <PriorityBadge priority={p.priority} />
+              <span className="text-sm text-muted-foreground">now: {currentPriority.toLowerCase()}</span>
             </div>
-            <div>
-              <h3 className="text-sm font-semibold">Reply draft</h3>
-              <p className="whitespace-pre-wrap rounded-md border bg-secondary/50 p-2.5 text-[15px]">{result.suggestedReply}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    onUseDraft(result.suggestedReply);
-                    setUsed(true);
-                  }}
-                >
-                  Use as reply draft
-                </Button>
-                {used && <span role="status" className="text-sm text-muted-foreground">Added to your reply box. Edit it, then send.</span>}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">Priority idea</h3>
-              <div className="flex items-center gap-2"><PriorityBadge priority={result.suggestedPriority} /></div>
-              <p className="mt-1 text-sm text-muted-foreground">{result.priorityReason} Change the priority yourself if you agree.</p>
-            </div>
-            {result.relatedArticles.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold">Related help articles</h3>
-                <ul className="list-disc pl-5 text-[15px]">
-                  {result.relatedArticles.map((a) => (
-                    <li key={a.id}>
-                      <Link className="text-primary hover:underline" target="_blank" rel="noopener" href={`/b/${slug}/help/${a.id}`}>{a.title}</Link>
-                    </li>
-                  ))}
-                </ul>
+            <p className="text-[15px]">{p.reason}</p>
+            {!same && (
+              <p className="text-sm text-muted-foreground">
+                Deadlines now: first reply {formatMinutes(p.original.firstReplyMinutes)}, solution {formatMinutes(p.original.resolveMinutes)}.
+                With this priority: {formatMinutes(p.suggested.firstReplyMinutes)} and {formatMinutes(p.suggested.resolveMinutes)}.
+              </p>
+            )}
+            {p.pendingRequestId ? (
+              <p role="status" className="text-sm font-semibold">Waiting for a Manager to decide.</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {same ? (
+                  <span className="text-sm text-muted-foreground">The ticket already has this priority.</span>
+                ) : item.state === "READY" || item.state === "NEEDS_REVIEW" ? (
+                  <Button size="sm" disabled={decide.isPending} onClick={() => go(isManager ? "accept" : "request_change")}>
+                    {isManager ? "Apply this priority" : "Ask a Manager to change it"}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={() => go("dismiss")}>Dismiss</Button>
               </div>
             )}
           </div>
         )}
 
-        <Button variant="outline" size="sm" disabled={ask.isPending} onClick={run}>
-          {ask.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {ask.isPending ? "Thinking…" : result ? "Suggest again" : "Suggest"}
-        </Button>
+        <div>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => request.mutate()}>
+            {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {busy ? "Working…" : item?.state === "FAILED" ? "Retry" : item ? "Ask again" : "Ask AI"}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

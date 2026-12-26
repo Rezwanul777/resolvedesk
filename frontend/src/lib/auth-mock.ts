@@ -6,6 +6,7 @@
  * plain text. Never use a real password with it. It is switched on by
  * NEXT_PUBLIC_USE_MOCK_AUTH (see src/lib/auth-api.ts).
  */
+import { recordAudit } from "@/lib/audit-store";
 import { ApiError } from "@/lib/api-client";
 import type { SignInInput, SignUpInput, User, VerifyEmailInput } from "@/types/auth";
 
@@ -245,4 +246,96 @@ export async function resetPassword(input: {
 export async function signOut(): Promise<void> {
   await wait(250);
   window.localStorage.removeItem(SESSION_KEY);
+}
+
+/** Number of accounts (used by the platform overview, which shows counts only). */
+export function countMockUsers(): number {
+  return readUsers().length;
+}
+
+/** PATCH /auth/me  { name } */
+export async function updateProfile(input: { name: string }): Promise<User> {
+  await wait(500);
+  const email = window.localStorage.getItem(SESSION_KEY);
+  const users = readUsers();
+  const index = users.findIndex((u) => u.email === email);
+  if (index === -1) throw new ApiError("Sign in first.", { status: 401 });
+  const name = input.name.trim();
+  if (name.length < 2) {
+    throw new ApiError("Enter your name.", { status: 400, code: "VALIDATION_ERROR", fields: { name: "Enter your name." } });
+  }
+  users[index] = { ...users[index], name };
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  return toUser(users[index]);
+}
+
+/** POST /auth/change-password  { currentPassword, newPassword } */
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  await wait(600);
+  const email = window.localStorage.getItem(SESSION_KEY);
+  const users = readUsers();
+  const index = users.findIndex((u) => u.email === email);
+  if (index === -1) throw new ApiError("Sign in first.", { status: 401 });
+  if (!users[index].password) {
+    throw new ApiError("This account signs in with Google. It has no password to change.", { status: 400, code: "NO_PASSWORD" });
+  }
+  if (users[index].password !== input.currentPassword) {
+    throw new ApiError("Your current password is not correct.", {
+      status: 400,
+      code: "WRONG_PASSWORD",
+      fields: { currentPassword: "Your current password is not correct." },
+    });
+  }
+  users[index] = { ...users[index], password: input.newPassword };
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+// ---- Platform admins (super admin only) -----------------------------------------------
+
+async function requireAdminUser(): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") {
+    throw new ApiError("Forbidden. You don't have permission to access this resource.", { status: 403, code: "FORBIDDEN" });
+  }
+  return user;
+}
+
+/** GET /platform/admins */
+export async function listPlatformAdmins(): Promise<{ id: string; name: string; email: string }[]> {
+  await wait(300);
+  await requireAdminUser();
+  return readUsers().filter((u) => u.role === "ADMIN").map((u) => ({ id: u.id, name: u.name, email: u.email }));
+}
+
+/** POST /platform/admins { email } (the person must already have an account) */
+export async function addPlatformAdmin(email: string): Promise<void> {
+  await wait(500);
+  const actor = await requireAdminUser();
+  const users = readUsers();
+  const index = users.findIndex((u) => u.email === email.trim().toLowerCase());
+  if (index === -1) {
+    throw new ApiError("No account uses this email. They must create an account first.", { status: 404, code: "USER_NOT_FOUND", fields: { email: "No account uses this email." } });
+  }
+  if (users[index].role === "ADMIN") {
+    throw new ApiError("This person is already a platform admin.", { status: 409, code: "ALREADY_ADMIN", fields: { email: "Already a platform admin." } });
+  }
+  users[index] = { ...users[index], role: "ADMIN" };
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  recordAudit(actor.name, "ADMIN_ADDED", users[index].email);
+}
+
+/** DELETE /platform/admins/:id  (409 LAST_ADMIN for the only one left) */
+export async function removePlatformAdmin(id: string): Promise<void> {
+  await wait(500);
+  const actor = await requireAdminUser();
+  const users = readUsers();
+  const admins = users.filter((u) => u.role === "ADMIN");
+  const index = users.findIndex((u) => u.id === id && u.role === "ADMIN");
+  if (index === -1) throw new ApiError("Admin not found.", { status: 404, code: "NOT_FOUND" });
+  if (admins.length <= 1) {
+    throw new ApiError("There must be at least one platform admin.", { status: 409, code: "LAST_ADMIN" });
+  }
+  users[index] = { ...users[index], role: "CUSTOMER" };
+  window.localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  recordAudit(actor.name, "ADMIN_REMOVED", users[index].email);
 }

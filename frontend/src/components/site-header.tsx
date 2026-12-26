@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { BusinessSwitcher } from "@/components/business-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -39,21 +40,33 @@ export function SiteHeader() {
             <div className="h-11 w-40 animate-pulse rounded-md bg-secondary" aria-label="Checking sign-in" />
           ) : user ? (
             <>
-              <NotificationBell />
-              <Button variant="ghost" asChild>
-                {user.role === "ADMIN" ? (
-                  <Link href="/platform/businesses">Platform</Link>
-                ) : (
+              {user.role === "ADMIN" ? (
+                <Button variant="ghost" asChild>
+                  <Link href="/platform">Platform</Link>
+                </Button>
+              ) : (
+                <Button variant="ghost" asChild>
                   <Link href="/businesses">My businesses</Link>
-                )}
-              </Button>
-              <span className="flex items-center gap-2.5 pr-1 text-[15px] font-medium">
-                <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white dark:bg-teal-300 dark:text-navy">
-                  {user.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}
+                </Button>
+              )}
+              <BusinessSwitcher />
+              <NotificationBell />
+              <Link href="/account" aria-label={`Your account, ${user.name}`} className="flex items-center gap-2.5 rounded-md px-1 py-1 text-[15px] font-medium hover:bg-secondary">
+                <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white">
+                  {user.name
+                    .split(" ")
+                    .map((p) => p[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
                 </span>
                 {user.name}
-              </span>
-              <Button variant="outline" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+              </Link>
+              <Button
+                variant="outline"
+                onClick={() => signOut.mutate()}
+                disabled={signOut.isPending}
+              >
                 {signOut.isPending ? "Signing out…" : "Sign out"}
               </Button>
             </>

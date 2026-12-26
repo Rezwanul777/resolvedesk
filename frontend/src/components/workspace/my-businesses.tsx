@@ -70,6 +70,7 @@ export function MyBusinesses() {
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="text-lg font-bold">{workspace.name}</h2>
                     {workspace.status === "SUSPENDED" && <Badge variant="danger">Paused</Badge>}
+                    {workspace.status === "PENDING_PAYMENT" && <Badge variant="warning">Waiting for payment</Badge>}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {roles.map((role) => (

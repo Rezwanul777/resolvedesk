@@ -9,6 +9,7 @@
  *  - one message per clientMessageId.
  */
 import { ApiError } from "@/lib/api-client";
+import { warnMinutesOf } from "@/types/manager";
 import {
   categoriesFor,
   readDb,
@@ -17,8 +18,8 @@ import {
   type StoredActivity,
 } from "@/lib/tickets-mock";
 import { fakeUpload } from "@/lib/attachment";
+import { runDeadlineAlerts } from "@/lib/deadline-alerts";
 import { notify } from "@/lib/notify-store";
-import { findRelatedArticles } from "@/lib/articles-mock";
 import { readConfig } from "@/lib/manager-store";
 import { findMockUserById } from "@/lib/auth-mock";
 import { getStaffMembers, isStaffOf } from "@/lib/workspaces-mock";
@@ -33,7 +34,7 @@ import {
   type StaffTicketDetail,
   type StaffTicketSummary,
 } from "@/types/agent";
-import type { AiSuggestion, DeadlineClock, TicketDeadlines } from "@/types/ai";
+import type { DeadlineClock, NextDue, TicketDeadlines } from "@/types/ai";
 import { PRIORITY_ORDER, STAFF_STATUS_LABEL, type Paged, type Priority } from "@/types/ticket";
 
 const wait = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -95,7 +96,20 @@ function toSummary(t: StoredTicket): StaffTicketSummary {
       email: requester?.email ?? "",
     },
     assignee: personOf(t.assigneeId),
+    nextDue: nextDueOf(t),
   };
+}
+
+/** The earliest running deadline. Counted in plain elapsed time in demo mode. */
+function nextDueOf(t: StoredTicket): NextDue | null {
+  const db = readDb();
+  const clocks = deadlinesFor(db, t);
+  const first = clocks.firstReply;
+  const res = clocks.resolution;
+  const times = readConfig(t.workspaceId).deadlines.byPriority[priorityOf(t)];
+  if (first.state === "RUNNING") return { kind: "FIRST_REPLY", dueAt: first.dueAt, warnMinutes: warnMinutesOf(times, times.firstReplyMinutes) };
+  if (res.state === "RUNNING") return { kind: "RESOLUTION", dueAt: res.dueAt, warnMinutes: warnMinutesOf(times, times.resolveMinutes) };
+  return null;
 }
 
 function toMessage(m: StoredMessage): StaffMessage {
@@ -128,6 +142,7 @@ export async function listStaffTickets(
 ): Promise<Paged<StaffTicketSummary>> {
   await wait(400);
   const user = await requireStaff(workspaceId);
+  runDeadlineAlerts(workspaceId);
   const search = query.search?.trim().toLowerCase();
   const all = readDb()
     .tickets.filter((t) => t.workspaceId === workspaceId)
@@ -135,6 +150,8 @@ export async function listStaffTickets(
     .filter((t) => query.view !== "unassigned" || !t.assigneeId)
     .filter((t) => !query.status || t.status === query.status)
     .filter((t) => !query.priority || priorityOf(t) === query.priority)
+    .filter((t) => !query.categoryId || t.categoryId === query.categoryId)
+    .filter((t) => !query.assigneeId || t.assigneeId === query.assigneeId)
     .filter(
       (t) => !search || t.subject.toLowerCase().includes(search) || t.ref.toLowerCase().includes(search),
     )
@@ -173,44 +190,15 @@ function deadlinesFor(db: Db, ticket: DbTicket): TicketDeadlines {
     ? { state: "DONE", dueAt: firstDue, doneAt: firstReply.createdAt, onTime: firstReply.createdAt <= firstDue }
     : closed
       ? { state: "STOPPED" }
-      : { state: "RUNNING", dueAt: firstDue };
+      : { state: "RUNNING", dueAt: firstDue, warnMinutes: warnMinutesOf(times, times.firstReplyMinutes) };
 
   const resolution: DeadlineClock = closed
     ? { state: "DONE", dueAt: resolveDue, doneAt: ticket.lastActivityAt, onTime: ticket.lastActivityAt <= resolveDue }
     : cfg.pauseWhileWaiting && ticket.status === "WAITING_FOR_CUSTOMER"
       ? { state: "PAUSED", dueAt: resolveDue, reason: "Waiting for the customer" }
-      : { state: "RUNNING", dueAt: resolveDue };
+      : { state: "RUNNING", dueAt: resolveDue, warnMinutes: warnMinutesOf(times, times.resolveMinutes) };
 
   return { firstReply: first, resolution };
-}
-
-/** POST /tickets/workspace/:wid/:id/ai-suggestion  (staff only; nothing is changed or sent) */
-export async function getAiSuggestion(workspaceId: string, ticketId: string): Promise<AiSuggestion> {
-  await wait(1400);
-  await requireStaff(workspaceId);
-  if (!readConfig(workspaceId).aiEnabled) {
-    throw new ApiError("AI suggestions are switched off for this business.", { status: 409, code: "AI_DISABLED" });
-  }
-  const db = readDb();
-  const ticket = findTicket(db, workspaceId, ticketId);
-  const customerMessages = db.messages
-    .filter((m) => m.ticketId === ticket.id && !m.isStaff)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const first = customerMessages[0]?.body ?? ticket.subject;
-  const latest = customerMessages[customerMessages.length - 1]?.body ?? first;
-  const requester = findMockUserById(ticket.requesterId)?.name.split(" ")[0] ?? "there";
-  const sentence = (first.split(/(?<=[.!?])\s/)[0] ?? first).slice(0, 160);
-  const urgent = /urgent|asap|immediately|broken|not working|charged twice|double charged/i.test(`${ticket.subject} ${latest}`);
-  return {
-    summary: `${customerMessages.length === 1 ? "The customer wrote once" : `The customer wrote ${customerMessages.length} times`}. They say: "${sentence}"`,
-    suggestedReply: `Hi ${requester},\n\nThanks for getting in touch about "${ticket.subject}". I am looking into this now and will update you shortly. Could you tell me your order number, so I can check it faster?\n\nKind regards`,
-    suggestedPriority: urgent ? "HIGH" : "MEDIUM",
-    priorityReason: urgent
-      ? "The message sounds urgent or mentions something broken or a double charge."
-      : "Nothing in the message suggests it cannot wait for the normal deadline.",
-    relatedArticles: findRelatedArticles(workspaceId, `${ticket.subject} ${first}`),
-    generatedAt: new Date().toISOString(),
-  };
 }
 
 /** GET /tickets/workspace/:wid/:id  (staff view: includes internal notes and activity) */
@@ -362,9 +350,56 @@ export async function getStaff(workspaceId: string): Promise<StaffMember[]> {
 }
 
 
-/** GET /workspaces/:wid/saved-replies  (managed by the manager in a later step) */
+// Personal saved replies belong to one agent in one business. Shared ones are the Manager's.
+type MyReply = SavedReply & { workspaceId: string; userId: string };
+const MY_KEY = "resolvedesk.myreplies";
+
+function readMine(): MyReply[] {
+  try {
+    const raw = window.localStorage.getItem(MY_KEY);
+    if (raw) return JSON.parse(raw) as MyReply[];
+  } catch {
+    /* fall through */
+  }
+  return [];
+}
+const writeMine = (all: MyReply[]) => window.localStorage.setItem(MY_KEY, JSON.stringify(all));
+
+/** GET /workspaces/:wid/saved-replies  -> shared replies plus my own (scope tells them apart) */
 export async function getSavedReplies(workspaceId: string): Promise<SavedReply[]> {
   await wait(200);
-  await requireStaff(workspaceId);
-  return readConfig(workspaceId).savedReplies;
+  const user = await requireStaff(workspaceId);
+  const shared = readConfig(workspaceId).savedReplies.map((r) => ({ id: r.id, title: r.title, body: r.body, scope: "SHARED" as const }));
+  const mine = readMine()
+    .filter((r) => r.workspaceId === workspaceId && r.userId === user.id)
+    .map((r) => ({ id: r.id, title: r.title, body: r.body, scope: "PERSONAL" as const }));
+  return [...shared, ...mine];
+}
+
+/** POST /workspaces/:wid/saved-replies/mine, PATCH .../mine/:id  { title, body } */
+export async function saveMySavedReply(workspaceId: string, input: { id?: string; title: string; body: string }): Promise<void> {
+  await wait(300);
+  const user = await requireStaff(workspaceId);
+  const title = input.title.trim();
+  const body = input.body.trim();
+  const fields: Record<string, string> = {};
+  if (title.length < 2 || title.length > 60) fields.title = "Use 2 to 60 characters.";
+  if (!body || body.length > 2000) fields.body = "Write the message (up to 2000 characters).";
+  if (Object.keys(fields).length) throw new ApiError("Check the highlighted fields.", { status: 400, code: "VALIDATION_ERROR", fields });
+  const all = readMine();
+  const existing = input.id ? all.find((r) => r.id === input.id) : undefined;
+  if (input.id && (!existing || existing.userId !== user.id || existing.workspaceId !== workspaceId)) {
+    // Shared replies and other people's replies cannot be changed here.
+    throw new ApiError("You can only change your own saved replies.", { status: 403, code: "FORBIDDEN" });
+  }
+  if (existing) Object.assign(existing, { title, body });
+  else all.push({ id: crypto.randomUUID(), workspaceId, userId: user.id, title, body });
+  writeMine(all);
+}
+
+/** DELETE /workspaces/:wid/saved-replies/mine/:id */
+export async function deleteMySavedReply(workspaceId: string, id: string): Promise<void> {
+  await wait(250);
+  const user = await requireStaff(workspaceId);
+  writeMine(readMine().filter((r) => !(r.id === id && r.userId === user.id && r.workspaceId === workspaceId)));
 }

@@ -4,6 +4,7 @@
  */
 import { ApiError } from "@/lib/api-client";
 import { findMockUserById, getCurrentUser } from "@/lib/auth-mock";
+import { runDeadlineAlerts } from "@/lib/deadline-alerts";
 import { readConfig, writeConfig } from "@/lib/manager-store";
 import { readDb, requireUser, writeDb } from "@/lib/tickets-mock";
 import {
@@ -22,6 +23,8 @@ import {
 import type { SavedReply } from "@/types/agent";
 import {
   DURATION_CHOICES,
+  warnMinutesOf,
+  type DashboardFilters,
   type BusinessSettings,
   type Dashboard,
   type DashboardPeriod,
@@ -261,6 +264,18 @@ export async function saveDeadlines(workspaceId: string, policy: DeadlinePolicy)
       });
     }
   }
+  for (const p of PRIORITY_ORDER) {
+    const t = policy.byPriority[p];
+    if (!DURATION_CHOICES.includes(t.warningMinutes as never) || t.warningMinutes > t.firstReplyMinutes) {
+      throw new ApiError(`For ${p.toLowerCase()} priority, warn at or before the first-reply time.`, {
+        status: 400,
+        fields: { [`warn-${p}`]: "Choose a warning time that is not longer than the first-reply time." },
+      });
+    }
+  }
+  if (policy.escalationContactId && !getStaffMembers(workspaceId).some((m) => m.id === policy.escalationContactId)) {
+    throw fieldError("escalationContactId", "Choose someone from your team.");
+  }
   if (policy.workingHoursOnly) {
     if (policy.closes <= policy.opens) throw fieldError("closes", "Closing time must be after opening time.");
     if (policy.workingDays.length === 0) throw fieldError("workingDays", "Choose at least one working day.");
@@ -312,14 +327,19 @@ const PERIOD_DAYS: Record<DashboardPeriod, number> = { "1d": 1, "7d": 7, "30d": 
  * Deadlines are counted in plain elapsed time here. The real backend also applies working hours
  * and pauses the clock while a ticket waits for the customer.
  */
-export async function getDashboard(workspaceId: string, period: DashboardPeriod): Promise<Dashboard> {
+export async function getDashboard(workspaceId: string, period: DashboardPeriod, filters: DashboardFilters = {}): Promise<Dashboard> {
   await wait(400);
   await requireManager(workspaceId);
+  runDeadlineAlerts(workspaceId);
   const cfg = readConfig(workspaceId);
   const db = readDb();
   const now = Date.now();
   const since = now - PERIOD_DAYS[period] * 86_400_000;
-  const tickets = db.tickets.filter((t) => t.workspaceId === workspaceId);
+  const teamOfCategory = (categoryId: string | null) => cfg.categories.find((c) => c.id === categoryId)?.teamId ?? null;
+  const tickets = db.tickets
+    .filter((t) => t.workspaceId === workspaceId)
+    .filter((t) => !filters.teamId || teamOfCategory(t.categoryId) === filters.teamId)
+    .filter((t) => !filters.agentId || t.assigneeId === filters.agentId);
   const priorityOf = (t: (typeof tickets)[number]): Priority =>
     (t.priority ?? (t.requestedUrgency as Priority | null) ?? "MEDIUM") as Priority;
   const firstStaffReply = (id: string) =>
@@ -343,7 +363,7 @@ export async function getDashboard(workspaceId: string, period: DashboardPeriod)
     if (!firstStaffReply(t.id)) {
       const overdue = now > firstDue;
       if (overdue) overdueFirst++;
-      if (overdue || firstDue - now < times.firstReplyMinutes * 60_000 * 0.2) {
+      if (overdue || firstDue - now < warnMinutesOf(times, times.firstReplyMinutes) * 60_000) {
         atRisk.push({ ...base, kind: "FIRST_REPLY", dueAt: new Date(firstDue).toISOString(), overdue });
       }
     }
@@ -351,7 +371,7 @@ export async function getDashboard(workspaceId: string, period: DashboardPeriod)
     if (!(cfg.deadlines.pauseWhileWaiting && t.status === "WAITING_FOR_CUSTOMER")) {
       const overdue = now > resolveDue;
       if (overdue) overdueResolve++;
-      if (overdue || resolveDue - now < times.resolveMinutes * 60_000 * 0.2) {
+      if (overdue || resolveDue - now < warnMinutesOf(times, times.resolveMinutes) * 60_000) {
         atRisk.push({ ...base, kind: "RESOLUTION", dueAt: new Date(resolveDue).toISOString(), overdue });
       }
     }
@@ -377,6 +397,8 @@ export async function getDashboard(workspaceId: string, period: DashboardPeriod)
     period,
     averageRating: rated.length ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null,
     ratingCount: rated.length,
+    created: inPeriod.length,
+    backlog: open.filter((t) => new Date(t.createdAt).getTime() < since).length,
     open: open.length,
     unassigned: open.filter((t) => !t.assigneeId).length,
     overdueFirstReply: overdueFirst,

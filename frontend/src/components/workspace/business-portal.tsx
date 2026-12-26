@@ -6,6 +6,7 @@ import { Inbox, LifeBuoy, ListChecks, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useCategories } from "@/hooks/use-tickets";
 import { useMyWorkspaces, usePublicWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api-client";
 import { withNext } from "@/lib/next-path";
@@ -15,6 +16,9 @@ export function BusinessPortal({ slug }: { slug: string }) {
   const business = usePublicWorkspace(slug);
   const { data: user } = useCurrentUser();
   const mine = useMyWorkspaces(!!user);
+  const categories = useCategories(user ? business.data?.id : undefined);
+  // A business with no active category cannot take requests yet.
+  const notReady = !!user && categories.isSuccess && categories.data.length === 0;
 
   if (business.isPending) {
     return <div className="h-48 animate-pulse rounded-xl bg-secondary" aria-label="Loading" />;
@@ -60,11 +64,21 @@ export function BusinessPortal({ slug }: { slug: string }) {
         <div className="mt-6 flex flex-wrap gap-3">
           {user ? (
             <>
-              <Button size="lg" asChild>
-                <Link href={`/b/${slug}/new`}>
-                  <LifeBuoy className="size-4" aria-hidden="true" /> Get help
-                </Link>
-              </Button>
+              {notReady ? (
+                <p role="status" className="max-w-md rounded-md bg-slate-800 p-3 text-[15px] text-slate-200">
+                  {isManager ? (
+                    <>This business cannot take requests yet. <Link className="font-semibold underline" href={`/b/${slug}/manager`}>Finish the setup checklist</Link>.</>
+                  ) : (
+                    "This business is not ready for requests yet. Please try again later."
+                  )}
+                </p>
+              ) : (
+                <Button size="lg" asChild>
+                  <Link href={`/b/${slug}/new`}>
+                    <LifeBuoy className="size-4" aria-hidden="true" /> Get help
+                  </Link>
+                </Button>
+              )}
               <Button
                 size="lg"
                 variant="outline"

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import {
+  changePassword,
   forgotPassword,
   getCurrentUser,
   resetPassword,
@@ -11,6 +12,7 @@ import {
   signOut,
   googleSignIn,
   signUp,
+  updateProfile,
   verifyEmail,
 } from "@/lib/auth-api";
 import { uploadProfileImage } from "@/lib/user-api";
@@ -102,10 +104,22 @@ export function useSignOut() {
   });
 }
 
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateProfile,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
+  });
+}
+
 export function useUploadProfileImage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: uploadProfileImage,
     onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
   });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changePassword });
 }

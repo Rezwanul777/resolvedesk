@@ -5,7 +5,7 @@ import { CheckCircle2, Clock, PauseCircle, AlertTriangle } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { DeadlineClock, TicketDeadlines } from "@/types/ai";
+import { DEADLINE_LABEL_TEXT, deadlineLabel, type DeadlineClock, type TicketDeadlines } from "@/types/ai";
 
 function span(ms: number): string {
   const m = Math.max(1, Math.round(Math.abs(ms) / 60_000));
@@ -34,13 +34,14 @@ function Row({ label, clock, now }: { label: string; clock: DeadlineClock; now: 
     tone = "text-muted-foreground";
   } else {
     const left = new Date(clock.dueAt).getTime() - now;
-    if (left < 0) {
+    const label = deadlineLabel(clock.dueAt, clock.warnMinutes, now);
+    if (label === "OVERDUE") {
       icon = <AlertTriangle className="size-4" aria-hidden="true" />;
-      text = `Overdue by ${span(left)}`;
+      text = `${DEADLINE_LABEL_TEXT[label]} by ${span(left)}`;
       tone = "text-red-700";
     } else {
-      text = `${span(left)} left`;
-      if (left < 3_600_000) tone = "text-amber-800";
+      text = `${DEADLINE_LABEL_TEXT[label]}. ${span(left)} left`;
+      if (label === "DUE_SOON") tone = "text-amber-800";
     }
   }
   return (

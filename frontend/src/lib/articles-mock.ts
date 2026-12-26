@@ -5,7 +5,7 @@
  */
 import { ApiError } from "@/lib/api-client";
 import { categoriesFor, requireUser } from "@/lib/tickets-mock";
-import { getPublicWorkspace, isManagerOf } from "@/lib/workspaces-mock";
+import { getPublicWorkspace, isManagerOf, isStaffOf } from "@/lib/workspaces-mock";
 import type {
   ArticleDetail,
   ArticleStatus,
@@ -143,10 +143,19 @@ async function requireManager(workspaceId: string) {
   }
 }
 
+/** Agents may read the list and write drafts. Only a Manager publishes, edits, withdraws or deletes. */
+async function requireStaff(workspaceId: string) {
+  const user = await requireUser();
+  if (!isStaffOf(workspaceId, user.id)) {
+    throw new ApiError("Forbidden. You don't have permission to access this resource.", { status: 403, code: "FORBIDDEN" });
+  }
+  return { isManager: isManagerOf(workspaceId, user.id) };
+}
+
 /** GET /workspaces/:wid/articles */
 export async function listManagerArticles(workspaceId: string): Promise<ManagerArticle[]> {
   await wait();
-  await requireManager(workspaceId);
+  await requireStaff(workspaceId);
   return readAll()
     .filter((a) => a.workspaceId === workspaceId)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -156,13 +165,19 @@ export async function listManagerArticles(workspaceId: string): Promise<ManagerA
 /** POST /workspaces/:wid/articles, PATCH /workspaces/:wid/articles/:id */
 export async function saveArticle(workspaceId: string, input: SaveArticleInput): Promise<ManagerArticle> {
   await wait(500);
-  await requireManager(workspaceId);
+  const { isManager } = await requireStaff(workspaceId);
   const title = input.title.trim();
   const body = input.body.trim();
   if (title.length < 3) throw new ApiError("Add a title of at least 3 characters.", { status: 400, code: "VALIDATION_ERROR", fields: { title: "Add a title of at least 3 characters." } });
   if (body.length < 10) throw new ApiError("Write at least a sentence.", { status: 400, code: "VALIDATION_ERROR", fields: { body: "Write at least a sentence." } });
   const all = readAll();
   const now = new Date().toISOString();
+  if (!isManager) {
+    const existing = input.id ? all.find((a) => a.id === input.id && a.workspaceId === workspaceId) : undefined;
+    if (input.status !== "DRAFT" || (existing && existing.status !== "DRAFT")) {
+      throw new ApiError("Only a manager can publish, change or withdraw a published article. You can save drafts.", { status: 403, code: "MANAGER_ONLY" });
+    }
+  }
   let article = input.id ? all.find((a) => a.id === input.id && a.workspaceId === workspaceId) : undefined;
   if (input.id && !article) throw new ApiError("Article not found.", { status: 404, code: "ARTICLE_NOT_FOUND" });
   if (article) {
@@ -180,16 +195,4 @@ export async function deleteArticle(workspaceId: string, id: string): Promise<vo
   await wait(400);
   await requireManager(workspaceId);
   writeAll(readAll().filter((a) => !(a.id === id && a.workspaceId === workspaceId)));
-}
-
-/** Staff-side lookup used by the AI suggestion: published articles that share words with the text. */
-export function findRelatedArticles(workspaceId: string, text: string, limit = 3): { id: string; title: string }[] {
-  const terms = new Set(words(text));
-  return readAll()
-    .filter((a) => a.workspaceId === workspaceId && a.status === "PUBLISHED")
-    .map((a) => ({ a, score: words(`${a.title} ${a.title} ${a.body}`).filter((w) => terms.has(w)).length }))
-    .filter((x) => x.score > 1)
-    .sort((x, y) => y.score - x.score)
-    .slice(0, limit)
-    .map((x) => ({ id: x.a.id, title: x.a.title }));
 }

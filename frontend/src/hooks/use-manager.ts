@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/
 import * as api from "@/lib/manager-api";
 import { ticketKeys } from "@/hooks/use-tickets";
 import { workspaceKeys } from "@/hooks/use-workspaces";
-import type { DashboardPeriod } from "@/types/manager";
+import type { DashboardFilters, DashboardPeriod } from "@/types/manager";
 
 // Everything starts with "manager" so one call can refresh it all. Customer and agent screens
 // read some of the same data (categories, saved replies), so those keys are refreshed too.
@@ -18,7 +18,7 @@ export const managerKeys = {
   categories: (id?: string) => k("categories", id),
   deadlines: (id?: string) => k("deadlines", id),
   saved: (id?: string) => k("saved", id),
-  dashboard: (id: string | undefined, period: DashboardPeriod) => k("dashboard", id, period),
+  dashboard: (id: string | undefined, period: DashboardPeriod, filters: DashboardFilters = {}) => k("dashboard", id, period, filters.teamId ?? "", filters.agentId ?? ""),
 };
 
 function useQ<T>(key: QueryKey, fn: () => Promise<T>, enabled: boolean) {
@@ -31,8 +31,8 @@ export const useTeams = (id?: string) => useQ(managerKeys.teams(id), () => api.l
 export const useManagerCategories = (id?: string) => useQ(managerKeys.categories(id), () => api.listManagerCategories(id!), !!id);
 export const useDeadlines = (id?: string) => useQ(managerKeys.deadlines(id), () => api.getDeadlines(id!), !!id);
 export const useManagerSavedReplies = (id?: string) => useQ(managerKeys.saved(id), () => api.listSavedRepliesForManager(id!), !!id);
-export const useDashboard = (id: string | undefined, period: DashboardPeriod) =>
-  useQ(managerKeys.dashboard(id, period), () => api.getDashboard(id!, period), !!id);
+export const useDashboard = (id: string | undefined, period: DashboardPeriod, filters: DashboardFilters = {}) =>
+  useQ(managerKeys.dashboard(id, period, filters), () => api.getDashboard(id!, period, filters), !!id);
 export const useInvitation = (token: string) => useQ(["invitation", token], () => api.getInvitation(token), true);
 
 /** Runs a change, then refreshes everything the Manager screens and other roles may show. */

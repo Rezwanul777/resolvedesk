@@ -4,7 +4,9 @@ export type NotificationKind =
   | "TICKET_REPLY"
   | "TICKET_RESOLVED"
   | "TICKET_ASSIGNED"
-  | "TICKET_RATED";
+  | "TICKET_RATED"
+  | "DEADLINE_WARNING"
+  | "DEADLINE_MISSED";
 
 export type AppNotification = {
   id: string;

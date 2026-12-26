@@ -2,6 +2,7 @@
  * MOCK WORKSPACE API (frontend only). Workspace data is stored in localStorage.
  * Switched on by NEXT_PUBLIC_USE_MOCK_API (see src/lib/workspaces-api.ts).
  */
+import { recordAudit } from "@/lib/audit-store";
 import { ApiError } from "@/lib/api-client";
 import { findMockUserByEmail, findMockUserById } from "@/lib/auth-mock";
 import type { User } from "@/types/auth";
@@ -102,14 +103,14 @@ function checkSlug(db: Db, slug: string) {
   }
 }
 
-function makeWorkspace(input: CreateWorkspaceInput): Workspace {
+function makeWorkspace(input: CreateWorkspaceInput, status: WorkspaceStatus = "ACTIVE"): Workspace {
   return {
     id: crypto.randomUUID(),
     name: input.name.trim(),
     slug: input.slug,
     timeZone: input.timeZone,
     portalEnabled: true,
-    status: "ACTIVE",
+    status,
     createdAt: new Date().toISOString(),
   };
 }
@@ -122,7 +123,8 @@ export async function getMyWorkspaces(currentUser: User | null | undefined): Pro
   // Someone invited by email who has now signed up joins the business.
   let claimed = false;
   for (const m of db.members) {
-    if (!m.userId && m.invitedEmail?.toLowerCase() === user.email.toLowerCase()) {
+    // Invitations that carry a link (/invite/<token>) are accepted on purpose, on that page.
+    if (!m.userId && !m.inviteToken && m.invitedEmail === user.email) {
       m.userId = user.id;
       m.invitedEmail = null;
       delete m.inviteToken;
@@ -153,7 +155,8 @@ export async function createWorkspace(
   const user = requireUser(currentUser);
   const db = readDb();
   checkSlug(db, input.slug);
-  const workspace = makeWorkspace(input);
+  // Self-service businesses wait for the one-time setup fee. (The super admin creates them for free.)
+  const workspace = makeWorkspace(input, "PENDING_PAYMENT");
   db.workspaces.push(workspace);
   db.members.push({
     workspaceId: workspace.id,
@@ -162,6 +165,7 @@ export async function createWorkspace(
     roles: ["MANAGER"],
   });
   writeDb(db);
+  recordAudit(user.name, "BUSINESS_CREATED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
@@ -222,7 +226,7 @@ export async function adminCreateWorkspace(
   currentUser: User | null | undefined,
 ): Promise<Workspace> {
   await wait();
-  requireAdmin(currentUser);
+  const admin = requireAdmin(currentUser);
   const db = readDb();
   checkSlug(db, input.slug);
   const email = input.managerEmail.trim().toLowerCase();
@@ -237,6 +241,7 @@ export async function adminCreateWorkspace(
     roles: ["MANAGER"],
   });
   writeDb(db);
+  recordAudit(admin.name, "BUSINESS_CREATED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
@@ -247,12 +252,16 @@ export async function setWorkspaceStatus(
   currentUser: User | null | undefined,
 ): Promise<Workspace> {
   await wait(400);
-  requireAdmin(currentUser);
+  const admin = requireAdmin(currentUser);
   const db = readDb();
   const workspace = db.workspaces.find((w) => w.id === id);
   if (!workspace) throw new ApiError("Business not found.", { status: 404 });
+  if (workspace.status === "PENDING_PAYMENT") {
+    throw new ApiError("This business has not paid its setup fee yet.", { status: 409, code: "PAYMENT_REQUIRED" });
+  }
   workspace.status = status;
   writeDb(db);
+  recordAudit(admin.name, status === "SUSPENDED" ? "BUSINESS_PAUSED" : "BUSINESS_RESUMED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
@@ -451,4 +460,14 @@ export function updateWorkspaceFields(
   if (patch.portalEnabled !== undefined) workspace.portalEnabled = patch.portalEnabled;
   writeDb(db);
   return workspace;
+}
+
+/** Called by the payments mock when bKash says the fee is paid. The real backend does this itself. */
+export function activateWorkspaceAfterPayment(workspaceId: string, payerName: string) {
+  const db = readDb();
+  const workspace = db.workspaces.find((w) => w.id === workspaceId);
+  if (!workspace || workspace.status !== "PENDING_PAYMENT") return;
+  workspace.status = "ACTIVE";
+  writeDb(db);
+  recordAudit(payerName, "BUSINESS_PAID", `${workspace.name} (/b/${workspace.slug})`);
 }

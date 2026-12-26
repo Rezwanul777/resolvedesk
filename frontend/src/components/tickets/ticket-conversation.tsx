@@ -25,12 +25,17 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** The first load shows the latest 50 messages; older ones load on request. */
+const MESSAGE_PAGE = 50;
+
 function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspaceId: string; ticketId: string }) {
   const ticket = useTicket(workspaceId, ticketId);
   const send = useSendMessage();
   // One id per message. If sending fails the same id is reused, so a retry never duplicates.
   const [clientMessageId, setClientMessageId] = useState(() => crypto.randomUUID());
   const [files, setFiles] = useState<File[]>([]);
+  const [notSolved, setNotSolved] = useState(false);
+  const [shown, setShown] = useState(MESSAGE_PAGE);
 
   const {
     register,
@@ -103,13 +108,36 @@ function Conversation({ slug, workspaceId, ticketId }: { slug: string; workspace
       )}
       {t.status === "RESOLVED" && (
         <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900">
-          <strong>This request is marked resolved.</strong> If it is not solved, reply below and we will
-          look at it again.
+          <strong>This request is marked resolved.</strong> If it is not solved, tell us what is still wrong
+          and we will look at it again.
+          <div className="mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const box = document.getElementById("reply") as HTMLTextAreaElement | null;
+                box?.focus();
+                box?.scrollIntoView({ block: "center" });
+                setNotSolved(true);
+              }}
+            >
+              This is not solved
+            </Button>
+            {notSolved && <span className="ml-3">Write what is still wrong below, then send your reply.</span>}
+          </div>
         </div>
       )}
 
+      {t.messages.length > shown && (
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setShown((n) => n + MESSAGE_PAGE)}>
+            Show earlier messages ({t.messages.length - shown})
+          </Button>
+        </div>
+      )}
       <ol className="flex flex-col gap-4" aria-label="Conversation">
-        {t.messages.map((m) => (
+        {t.messages.slice(-shown).map((m) => (
           <li key={m.id} className={cn("flex", m.author.isStaff ? "justify-start" : "justify-end")}>
             <div
               className={cn(
