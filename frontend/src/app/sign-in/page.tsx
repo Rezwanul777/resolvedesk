@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -11,7 +12,9 @@ export default function SignInPage() {
       title="Sign in to ResolveDesk"
       description="Track your requests and reply to the support team. Staff sign in here too."
     >
-      <SignInForm />
+      <Suspense fallback={null}>
+        <SignInForm />
+      </Suspense>
     </AuthShell>
   );
 }

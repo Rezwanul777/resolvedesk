@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, type UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrentUser, useSignUp } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api-client";
+import { safeNextPath, withNext } from "@/lib/next-path";
 
 const schema = z
   .object({
@@ -72,6 +73,7 @@ function Field({ id, label, type = "text", autoComplete, placeholder, error, reg
 
 export function SignUpForm() {
   const router = useRouter();
+  const next = safeNextPath(useSearchParams().get("next"));
   const { data: user } = useCurrentUser();
   const signUp = useSignUp();
 
@@ -86,15 +88,19 @@ export function SignUpForm() {
   });
 
   useEffect(() => {
-    if (user) router.replace("/");
-  }, [user, router]);
+    if (user) router.replace(next ?? "/");
+  }, [user, router, next]);
 
   function onSubmit({ name, email, password }: FormValues) {
     signUp.mutate(
       { name, email, password },
       {
         // The backend emails a 6-digit code. The next page asks for it.
-        onSuccess: () => router.push(`/verify-email?email=${encodeURIComponent(email)}`),
+        onSuccess: () => {
+          const query = new URLSearchParams({ email });
+          if (next) query.set("next", next);
+          router.push(`/verify-email?${query}`);
+        },
         onError: (error) => {
           // Show the server's field messages next to the matching inputs.
           if (error instanceof ApiError) {
@@ -173,7 +179,7 @@ export function SignUpForm() {
 
       <p className="text-center text-[15px] text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/sign-in" className="font-semibold text-primary hover:underline">
+        <Link href={withNext("/sign-in", next)} className="font-semibold text-primary hover:underline">
           Sign in
         </Link>
       </p>

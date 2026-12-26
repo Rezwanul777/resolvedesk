@@ -4,7 +4,11 @@ import {
   AttachmentUploadIdsSchema,
   CreateUploadIntentSchema,
 } from "../src/app/modules/attachments/attachment.validation.js";
-import { CreateFeedbackSchema, CreateMessageSchema } from "../src/app/modules/ticket/ticket.validation.js";
+import {
+  CreateFeedbackSchema,
+  CreateMessageSchema,
+  ReopenTicketSchema,
+} from "../src/app/modules/ticket/ticket.validation.js";
 import {
   CreateArticleSchema,
   CreateArticleVersionSchema,
@@ -14,8 +18,31 @@ import {
   CreateSavedReplySchema,
   UpdateSavedReplySchema,
 } from "../src/app/modules/saved-reply/saved-reply.validation.js";
+import { LoginZodSchema } from "../src/app/modules/auth/authValidation.js";
+import { UpdateManagerSettingsSchema } from "../src/app/modules/workspace-settings/workspace-settings.validation.js";
 
 const uuid = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
+
+test("login accepts existing non-complex passwords while requiring credentials", () => {
+  assert.equal(LoginZodSchema.safeParse({ email: "agent@example.com", password: "password123" }).success, true);
+  assert.equal(LoginZodSchema.safeParse({ email: "agent@example.com", password: "" }).success, false);
+  assert.equal(LoginZodSchema.safeParse({ email: "not-an-email", password: "password123" }).success, false);
+});
+
+test("manager workspace settings validate workspace details and persistable preferences", () => {
+  const valid = {
+    name: "Northwind Store",
+    supportEmail: null,
+    website: "https://northwind.example",
+    emailAlerts: true,
+    slaAlerts: false,
+    ticketAlerts: true,
+  };
+  assert.equal(UpdateManagerSettingsSchema.safeParse(valid).success, true);
+  assert.equal(UpdateManagerSettingsSchema.safeParse({ ...valid, supportEmail: "not-an-email" }).success, false);
+  assert.equal(UpdateManagerSettingsSchema.safeParse({ ...valid, website: "not-a-url" }).success, false);
+  assert.equal(UpdateManagerSettingsSchema.safeParse({ ...valid, name: " " }).success, false);
+});
 
 test("upload intents enforce file type, name, and size boundaries", () => {
   const valid = {
@@ -80,4 +107,10 @@ test("feedback requires one to five stars and bounds optional comments", () => {
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 0 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 6 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 5, comment: "x".repeat(1001) }).success, false);
+});
+
+test("ticket reopen requests require a non-empty bounded reason", () => {
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "The issue is still happening." }).success, true);
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "  " }).success, false);
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "x".repeat(5001) }).success, false);
 });

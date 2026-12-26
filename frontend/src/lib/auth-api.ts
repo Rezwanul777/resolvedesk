@@ -10,6 +10,7 @@ export const USE_MOCK_AUTH = process.env.NEXT_PUBLIC_USE_MOCK_AUTH === "true";
 export const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
 export const DEMO_CREDENTIALS = mock.DEMO_CREDENTIALS;
 export const DEMO_MANAGER_CREDENTIALS = mock.DEMO_MANAGER_CREDENTIALS;
+export const DEMO_AGENT_CREDENTIALS = mock.DEMO_AGENT_CREDENTIALS;
 export const DEMO_ADMIN_CREDENTIALS = mock.DEMO_ADMIN_CREDENTIALS;
 export const DEMO_OTP = mock.DEMO_OTP;
 
@@ -22,7 +23,9 @@ export const DEMO_OTP = mock.DEMO_OTP;
  *   POST /auth/register      -> 201, emails a 6-digit code (no sign-in yet)
  *   POST /auth/verify-email  -> { data: { user, ... } } and signs the person in
  *   POST /auth/google        -> body { idToken } from the Google button, signs in
- *   POST /auth/logout        -> clears the cookies
+ *   POST /auth/forgot-password -> body { email }, emails a 6-digit code
+ *   POST /auth/reset-password  -> body { email, otp, newPassword }
+ *   POST /auth/logout        -> clears the cookies (the backend must add this)
  */
 export async function getCurrentUser(): Promise<User | null> {
   if (USE_MOCK_AUTH) return mock.getCurrentUser();
@@ -65,7 +68,37 @@ export async function googleSignIn(idToken?: string): Promise<User> {
   return request<User>("/auth/me");
 }
 
+/** Emails a 6-digit reset code. The backend answers the same way for unknown emails. */
+export async function forgotPassword(input: { email: string }): Promise<void> {
+  if (USE_MOCK_AUTH) return mock.forgotPassword(input);
+  await request("/auth/forgot-password", { method: "POST", body: input });
+}
+
+export async function resetPassword(input: {
+  email: string;
+  otp: string;
+  newPassword: string;
+}): Promise<void> {
+  if (USE_MOCK_AUTH) return mock.resetPassword(input);
+  await request("/auth/reset-password", { method: "POST", body: input });
+}
+
 export async function signOut(): Promise<void> {
   if (USE_MOCK_AUTH) return mock.signOut();
   await request("/auth/logout", { method: "POST" });
+}
+
+/** ASSUMED: PATCH /auth/me { name }. Email and role cannot be changed here. */
+export async function updateProfile(input: { name: string }): Promise<User> {
+  if (USE_MOCK_API) return mock.updateProfile(input);
+  return request<User>("/auth/me", { method: "PATCH", body: input });
+}
+
+/**
+ * ASSUMED: POST /auth/change-password { currentPassword, newPassword }. 400 with fields.currentPassword when
+ * wrong. Same password rules as sign-up. The backend should end the person's other sessions afterwards.
+ */
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  if (USE_MOCK_API) return mock.changePassword(input);
+  await request("/auth/change-password", { method: "POST", body: input });
 }

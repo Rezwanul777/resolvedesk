@@ -4,13 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import {
+  changePassword,
+  forgotPassword,
   getCurrentUser,
+  resetPassword,
   signIn,
   signOut,
   googleSignIn,
   signUp,
+  updateProfile,
   verifyEmail,
 } from "@/lib/auth-api";
+import { uploadProfileImage } from "@/lib/user-api";
+import { currentNextPath } from "@/lib/next-path";
 import type { User } from "@/types/auth";
 
 export const authKeys = {
@@ -34,7 +40,7 @@ export function useSignIn() {
     mutationFn: signIn,
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
 }
@@ -51,7 +57,7 @@ export function useGoogleSignIn() {
     mutationFn: (idToken?: string) => googleSignIn(idToken),
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
 }
@@ -70,9 +76,17 @@ export function useVerifyEmail() {
     mutationFn: verifyEmail,
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push(currentNextPath() ?? "/");
     },
   });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: forgotPassword });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: resetPassword });
 }
 
 export function useSignOut() {
@@ -88,4 +102,24 @@ export function useSignOut() {
       router.push("/");
     },
   });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateProfile,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
+  });
+}
+
+export function useUploadProfileImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadProfileImage,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changePassword });
 }

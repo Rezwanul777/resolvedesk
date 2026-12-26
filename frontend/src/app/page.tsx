@@ -4,6 +4,9 @@ import { Logo } from "@/components/logo";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import Benefits from "@/components/landing/Benefits";
+import Testimonials from "@/components/landing/Testimonials";
+import FAQ from "@/components/landing/FAQ";
 
 const features = [
   {
@@ -194,6 +197,12 @@ export default function HomePage() {
             </Button>
           </div>
         </section>
+
+        <Benefits />
+
+        <Testimonials />
+
+        <FAQ />
       </main>
 
       <footer className="border-t px-6 py-6 lg:px-12">

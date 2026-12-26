@@ -6,7 +6,8 @@
 /** The three roles a person can have inside one business. */
 export type WorkspaceRole = "CUSTOMER" | "AGENT" | "MANAGER";
 
-export type WorkspaceStatus = "ACTIVE" | "SUSPENDED";
+/** PENDING_PAYMENT: created by its owner, the one-time setup fee is not paid yet. */
+export type WorkspaceStatus = "ACTIVE" | "SUSPENDED" | "PENDING_PAYMENT";
 
 export type Workspace = {
   id: string;
@@ -27,8 +28,12 @@ export type Membership = {
 
 /** What anyone may see about a business without signing in. */
 export type PublicWorkspace = {
+  /** Needed by the customer screens, which call routes under /workspaces/{id}. */
+  id: string;
   name: string;
   slug: string;
+  /** Only known for people who belong to the business. */
+  status?: WorkspaceStatus;
 };
 
 /** A row in the super admin's list. */

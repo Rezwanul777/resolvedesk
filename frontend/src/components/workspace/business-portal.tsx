@@ -1,22 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { LifeBuoy, SearchX } from "lucide-react";
+import { Inbox, LifeBuoy, ListChecks, SearchX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useCategories } from "@/hooks/use-tickets";
 import { useMyWorkspaces, usePublicWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api-client";
+import { withNext } from "@/lib/next-path";
 
-//This is the public business page /b/<slug>.
-//it will be shown to the user when they want to raise ticket(complain issue korbe)
-
-
+/** The public front door of one business: /b/<slug>. */
 export function BusinessPortal({ slug }: { slug: string }) {
   const business = usePublicWorkspace(slug);
   const { data: user } = useCurrentUser();
   const mine = useMyWorkspaces(!!user);
+  const categories = useCategories(user ? business.data?.id : undefined);
+  // A business with no active category cannot take requests yet.
+  const notReady = !!user && categories.isSuccess && categories.data.length === 0;
 
   if (business.isPending) {
     return <div className="h-48 animate-pulse rounded-xl bg-secondary" aria-label="Loading" />;
@@ -48,6 +50,7 @@ export function BusinessPortal({ slug }: { slug: string }) {
 
   const membership = mine.data?.find((m) => m.workspace.slug === slug);
   const isManager = membership?.roles.includes("MANAGER");
+  const isStaff = isManager || membership?.roles.includes("AGENT");
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,28 +63,72 @@ export function BusinessPortal({ slug }: { slug: string }) {
 
         <div className="mt-6 flex flex-wrap gap-3">
           {user ? (
-            // Ticket screens are added in the next step (/b/<slug>/new).
-            <Button size="lg" disabled>
-              <LifeBuoy className="size-4" aria-hidden="true" /> Get help (coming next)
-            </Button>
+            <>
+              {notReady ? (
+                <p role="status" className="max-w-md rounded-md bg-slate-800 p-3 text-[15px] text-slate-200">
+                  {isManager ? (
+                    <>This business cannot take requests yet. <Link className="font-semibold underline" href={`/b/${slug}/manager`}>Finish the setup checklist</Link>.</>
+                  ) : (
+                    "This business is not ready for requests yet. Please try again later."
+                  )}
+                </p>
+              ) : (
+                <Button size="lg" asChild>
+                  <Link href={`/b/${slug}/new`}>
+                    <LifeBuoy className="size-4" aria-hidden="true" /> Get help
+                  </Link>
+                </Button>
+              )}
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-slate-500 bg-transparent text-white hover:bg-slate-800"
+                asChild
+              >
+                <Link href={`/b/${slug}/tickets`}>
+                  <ListChecks className="size-4" aria-hidden="true" /> My requests
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
+                <Link href={`/b/${slug}/help`}>Help articles</Link>
+              </Button>
+            </>
           ) : (
             <>
               <Button size="lg" asChild>
-                <Link href="/sign-up">Create account to get help</Link>
+                <Link href={withNext("/sign-up", `/b/${slug}/new`)}>Create account to get help</Link>
               </Button>
               <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
-                <Link href="/sign-in">Sign in</Link>
+                <Link href={withNext("/sign-in", `/b/${slug}/new`)}>Sign in</Link>
+              </Button>
+              <Button size="lg" variant="outline" className="border-slate-500 bg-transparent text-white hover:bg-slate-800" asChild>
+                <Link href={`/b/${slug}/help`}>Help articles</Link>
               </Button>
             </>
           )}
         </div>
       </div>
 
-      {isManager && (
+      {isStaff && (
         <Card>
-          <CardContent className="p-5 text-[15px] leading-relaxed">
-            <strong>You manage this business.</strong> Teams, categories and deadlines are set up
-            in a later step. For now this is the page your customers see.
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-[15px] leading-relaxed">
+            <span>
+              <strong>{isManager ? "You manage this business." : "You are on the support team."}</strong>{" "}
+              Open the inbox to answer customers.
+              {isManager && ""}
+            </span>
+            <div className="flex flex-wrap gap-3">
+              {isManager && (
+                <Button asChild variant="outline">
+                  <Link href={`/b/${slug}/manager`}>Manager area</Link>
+                </Button>
+              )}
+              <Button asChild>
+                <Link href={`/b/${slug}/agent`}>
+                  <Inbox className="size-4" aria-hidden="true" /> Agent inbox
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

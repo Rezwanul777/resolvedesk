@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus, ShieldAlert } from "lucide-react";
 
+import { PlatformNav } from "@/components/platform/platform-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,7 @@ export function PlatformBusinesses() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PlatformNav />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[30px] font-bold leading-tight">Businesses</h1>
@@ -97,6 +99,7 @@ export function PlatformBusinesses() {
               <tbody>
                 {list.data.map((w) => {
                   const suspended = w.status === "SUSPENDED";
+                  const unpaid = w.status === "PENDING_PAYMENT";
                   const busy = setStatus.isPending && setStatus.variables?.id === w.id;
                   return (
                     <tr key={w.id} className="border-b last:border-0">
@@ -113,15 +116,15 @@ export function PlatformBusinesses() {
                         {new Date(w.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant={suspended ? "danger" : "default"}>
-                          {suspended ? "Paused" : "Active"}
+                        <Badge variant={suspended ? "danger" : unpaid ? "warning" : "default"}>
+                          {suspended ? "Paused" : unpaid ? "Waiting for payment" : "Active"}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || unpaid}
                           onClick={() =>
                             setStatus.mutate({ id: w.id, status: suspended ? "ACTIVE" : "SUSPENDED" })
                           }
