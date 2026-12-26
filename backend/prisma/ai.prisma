@@ -1,1 +1,58 @@
-// Planned for a later migration: AIReview, Embedding and DuplicateLink.
+model AISetting {
+  workspaceId String @id @db.Uuid
+  enabled Boolean @default(false)
+}
+
+model AIJob {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  ticketId String @db.Uuid
+  requestedBy String @db.Uuid
+  sourceTicketVersion Int
+  type String
+  key String
+  status String @default("QUEUED")
+  attempts Int @default(0)
+  availableAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  errorCode String?
+  suggestionId String? @db.Uuid
+  @@unique([workspaceId,requestedBy,key])
+  @@index([status,availableAt])
+}
+
+model AIReview {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  ticketId String @db.Uuid
+  requestedBy String @db.Uuid
+  sourceTicketVersion Int
+  type String
+  status String @default("PENDING")
+  result Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  reviewedBy String? @db.Uuid
+  reviewedAt DateTime? @db.Timestamptz(3)
+  oldCategoryId String? @db.Uuid
+  newCategoryId String? @db.Uuid
+  @@index([workspaceId,ticketId,createdAt])
+}
+
+model Embedding {
+  workspaceId String @db.Uuid
+  ticketId String @db.Uuid
+  sourceVersion Int
+  model String
+  vector Float[]
+  @@id([ticketId, sourceVersion, model])
+}
+
+model DuplicateLink {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  ticketLowId String @db.Uuid
+  ticketHighId String @db.Uuid
+  linkedBy String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([workspaceId,ticketLowId,ticketHighId])
+}
