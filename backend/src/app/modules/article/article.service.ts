@@ -1,11 +1,11 @@
-import { ArticlePublicationState, Role } from "../../../generated/prisma/enums.js";
+import { randomUUID } from "node:crypto";
+import { ArticlePublicationState } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../lib/prisma.js";
-import type { RequestUser } from "../../middleware/checkAuth.js";
+import type { Actor as RequestUser } from "../shared/workspace-access.js";
 import { AppError } from "../../utils/app-error.js";
 import {
   requireStaff,
-  resolveWorkspaceMember,
-  STAFF_ROLES,
+  isStaff, isManager,
 } from "../shared/workspace-access.js";
 
 function queryString(value: unknown): string | undefined {
@@ -16,17 +16,13 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function isStaff(user: RequestUser): boolean {
-  return STAFF_ROLES.some((role) => role === user.role);
-}
 
 const list = async (
   user: RequestUser,
   workspaceId: string,
   query: { q?: unknown; categoryId?: unknown; cursor?: unknown; limit?: unknown },
 ) => {
-  await resolveWorkspaceMember(workspaceId, user.userId);
-  const staff = isStaff(user);
+  const staff = !user.customerView && isStaff(user);
   const q = queryString(query.q);
   const categoryId = queryString(query.categoryId);
   const cursor = queryString(query.cursor);
@@ -43,7 +39,7 @@ const list = async (
     publicationState: staff
       ? { not: ArticlePublicationState.WITHDRAWN }
       : ArticlePublicationState.PUBLISHED,
-    ...(categoryId ? { categoryId, category: { active: true } } : {}),
+    category:{active:true}, ...(categoryId ? {categoryId} : {}),
     ...(q
       ? staff
         ? {
@@ -117,7 +113,7 @@ const list = async (
 
 const getById = async (user: RequestUser, articleId: string) => {
   const article = await prisma.article.findUnique({
-    where: { id: articleId },
+    where: { id: articleId, workspaceId:user.workspaceId },
     include: {
       category: { select: { id: true, name: true, active: true } },
       publishedVersion: true,
@@ -125,9 +121,8 @@ const getById = async (user: RequestUser, articleId: string) => {
     },
   });
   if (!article) throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
-  await resolveWorkspaceMember(article.workspaceId, user.userId);
 
-  const staff = isStaff(user);
+  const staff = !user.customerView && isStaff(user);
   if (
     !article.category.active ||
     (!staff &&
@@ -144,7 +139,7 @@ const getById = async (user: RequestUser, articleId: string) => {
       workspaceId: article.workspaceId,
       category: { id: article.category.id, name: article.category.name },
       publicationState: article.publicationState,
-      publishedVersion: article.publishedVersion,
+      publishedVersion: {id:article.publishedVersion!.id,versionNumber:article.publishedVersion!.versionNumber,title:article.publishedVersion!.title,body:article.publishedVersion!.body},
     };
   }
   return {
@@ -163,7 +158,7 @@ const create = async (
   input: { workspaceId: string; categoryId: string; title: string; body: string },
 ) => {
   requireStaff(user);
-  const member = await resolveWorkspaceMember(input.workspaceId, user.userId);
+  const member = { id: user.memberId };
   const category = await prisma.category.findFirst({
     where: { id: input.categoryId, workspaceId: input.workspaceId, active: true },
     select: { id: true },
@@ -173,6 +168,7 @@ const create = async (
   return prisma.$transaction(async (tx) => {
     const article = await tx.article.create({
       data: {
+        id: randomUUID(),
         workspaceId: input.workspaceId,
         categoryId: category.id,
         createdByMemberId: member.id,
@@ -199,11 +195,11 @@ const createVersion = async (
 ) => {
   requireStaff(user);
   const article = await prisma.article.findUnique({
-    where: { id: articleId },
+    where: { id: articleId, workspaceId:user.workspaceId },
     select: { id: true, workspaceId: true },
   });
   if (!article) throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
-  const member = await resolveWorkspaceMember(article.workspaceId, user.userId);
+  const member = { id: user.memberId };
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.article.update({
@@ -229,15 +225,14 @@ const updatePublication = async (
   articleId: string,
   input: { action: "publish"; versionId: string } | { action: "withdraw" },
 ) => {
-  if (!isStaff(user) || (user.role !== Role.MANAGER && user.role !== Role.WORKSPACE_ADMIN && user.role !== Role.ADMIN)) {
+  if (!isManager(user)) {
     throw new AppError(403, "MANAGER_ACCESS_REQUIRED", "Manager access is required.");
   }
   const article = await prisma.article.findUnique({
-    where: { id: articleId },
+    where: { id: articleId, workspaceId:user.workspaceId },
     select: { id: true, workspaceId: true },
   });
   if (!article) throw new AppError(404, "ARTICLE_NOT_FOUND", "Article not found.");
-  await resolveWorkspaceMember(article.workspaceId, user.userId);
 
   if (input.action === "withdraw") {
     return prisma.article.update({

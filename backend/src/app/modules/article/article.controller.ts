@@ -1,3 +1,6 @@
+import { CreateArticleSchema } from "./article.validation.js";
+import { actor, workspaceBody } from "../shared/workspace-access.js";
+import { z } from "zod";
 import type { Request, Response } from "express";
 import httpStatus from "http-status";
 import { AppError } from "../../utils/app-error.js";
@@ -9,30 +12,17 @@ function param(req: Request, name: string): string {
   const value = req.params[name];
   const resolved = Array.isArray(value) ? value[0] : value;
   if (!resolved) throw new Error(`${name} is required.`);
-  return resolved;
-}
-
-function queryString(req: Request, name: string): string | undefined {
-  const value = req.query[name];
-  return typeof value === "string" ? value : undefined;
+  return z.uuid().parse(resolved);
 }
 
 const list = catchAsync(async (req: Request, res: Response) => {
-  const workspaceId = queryString(req, "workspaceId");
-  if (!workspaceId) {
-    throw new AppError(400, "WORKSPACE_REQUIRED", "workspaceId is required.");
-  }
-  const result = await ArticleService.list(req.user!, workspaceId, req.query);
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: "Articles retrieved successfully.",
-    data: result,
-  });
+  const workspaceId = z.uuid().parse(req.params.workspaceId);
+  const result = await ArticleService.list(await actor(req), workspaceId, req.query);
+  res.status(200).json({data:result.items,meta:{nextCursor:result.nextCursor}});
 });
 
 const getById = catchAsync(async (req: Request, res: Response) => {
-  const article = await ArticleService.getById(req.user!, param(req, "articleId"));
+  const article = await ArticleService.getById(await actor(req), param(req, "articleId"));
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,
@@ -42,7 +32,7 @@ const getById = catchAsync(async (req: Request, res: Response) => {
 });
 
 const create = catchAsync(async (req: Request, res: Response) => {
-  const article = await ArticleService.create(req.user!, req.body);
+  const article = await ArticleService.create(await actor(req), CreateArticleSchema.parse(workspaceBody(req)));
   sendResponse(res, {
     statusCode: httpStatus.CREATED,
     success: true,
@@ -52,7 +42,7 @@ const create = catchAsync(async (req: Request, res: Response) => {
 });
 
 const createVersion = catchAsync(async (req: Request, res: Response) => {
-  const version = await ArticleService.createVersion(req.user!, param(req, "articleId"), req.body);
+  const version = await ArticleService.createVersion(await actor(req), param(req, "articleId"), req.body);
   sendResponse(res, {
     statusCode: httpStatus.CREATED,
     success: true,
@@ -62,7 +52,7 @@ const createVersion = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updatePublication = catchAsync(async (req: Request, res: Response) => {
-  const article = await ArticleService.updatePublication(req.user!, param(req, "articleId"), req.body);
+  const article = await ArticleService.updatePublication(await actor(req), param(req, "articleId"), req.body);
   sendResponse(res, {
     statusCode: httpStatus.OK,
     success: true,

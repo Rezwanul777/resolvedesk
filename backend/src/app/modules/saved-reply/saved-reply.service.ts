@@ -1,11 +1,10 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../lib/prisma.js";
-import type { RequestUser } from "../../middleware/checkAuth.js";
+import type { Actor as RequestUser } from "../shared/workspace-access.js";
 import { AppError } from "../../utils/app-error.js";
 import {
   isManager,
   requireStaff,
-  resolveWorkspaceMember,
 } from "../shared/workspace-access.js";
 
 type ReplyScope = "personal" | "shared";
@@ -36,7 +35,7 @@ const list = async (
   query: { q?: unknown; scope?: unknown; cursor?: unknown; limit?: unknown },
 ) => {
   requireStaff(user);
-  const member = await resolveWorkspaceMember(workspaceId, user.userId);
+  const member = { id: user.memberId };
   const scope = query.scope === "shared" || query.scope === "personal" ? query.scope : undefined;
   if (query.scope !== undefined && query.scope !== "shared" && query.scope !== "personal") {
     throw new AppError(400, "INVALID_SCOPE", "Scope must be shared or personal.");
@@ -106,7 +105,7 @@ const create = async (
   input: { workspaceId: string; title: string; body: string; scope: ReplyScope },
 ) => {
   requireStaff(user);
-  const member = await resolveWorkspaceMember(input.workspaceId, user.userId);
+  const member = { id: user.memberId };
   if (input.scope === "shared" && !isManager(user)) {
     throw new AppError(403, "SHARED_REPLY_MANAGER_REQUIRED", "Only managers can create shared saved replies.");
   }
@@ -123,9 +122,9 @@ const create = async (
 
 async function authorizeMutation(user: RequestUser, id: string) {
   requireStaff(user);
-  const reply = await prisma.savedReply.findUnique({ where: { id } });
+  const reply = await prisma.savedReply.findUnique({ where: { id, workspaceId:user.workspaceId } });
   if (!reply) throw new AppError(404, "SAVED_REPLY_NOT_FOUND", "Saved reply not found.");
-  const member = await resolveWorkspaceMember(reply.workspaceId, user.userId);
+  const member = { id: user.memberId };
   const canEdit = reply.ownerMemberId === member.id || (reply.ownerMemberId === null && isManager(user));
   if (!canEdit) {
     throw new AppError(403, "SAVED_REPLY_ACCESS_DENIED", "You cannot modify this saved reply.");

@@ -10,11 +10,8 @@ import { createApiRoutes } from "./app/modules/index.js";
 import { AppError } from "./app/utils/app-error.js";
 import { UserRoutes } from "./app/modules/user/user.route.js";
 import { AuthRoutes } from "./app/modules/auth/auth.route.js";
+import { WorkspaceRoutes } from "./app/modules/workspace/workspace.routes.js";
 import { AdminRoutes } from "./app/modules/admin/admin.route.js";
-import { TicketRoutes } from "./app/modules/ticket/ticket.route.js";
-import { AttachmentRoutes, UploadRoutes } from "./app/modules/attachments/attachment.route.js";
-import { SavedReplyRoutes } from "./app/modules/saved-reply/saved-reply.route.js";
-import { ArticleRoutes } from "./app/modules/article/article.route.js";
 
 interface AppDependencies {
   config: Pick<Env, "APP_ORIGIN">;
@@ -50,14 +47,10 @@ export function createApp({ config, database }: AppDependencies) {
   app.use("/api/v1/auth", AuthRoutes);
   app.use("/api/v1/user", UserRoutes);
   app.use("/api/v1/admin", AdminRoutes);
-  app.use("/api/v1/tickets", TicketRoutes);
-  app.use("/api/v1/uploads", UploadRoutes);
-  app.use("/api/v1/attachments", AttachmentRoutes);
-  app.use("/api/v1/saved-replies", SavedReplyRoutes);
-  app.use("/api/v1/articles", ArticleRoutes);
 
 
 
+  app.use("/api/v1", WorkspaceRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;

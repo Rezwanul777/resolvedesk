@@ -4,7 +4,9 @@ import {
   AttachmentUploadIdsSchema,
   CreateUploadIntentSchema,
 } from "../src/app/modules/attachments/attachment.validation.js";
-import { CreateFeedbackSchema, CreateMessageSchema } from "../src/app/modules/ticket/ticket.validation.js";
+import { feedbackSchema as CreateFeedbackSchema } from "../src/app/modules/ticket/feedback.route.js";
+import { sendRequest } from "../src/app/modules/ticket/messages/send.js";
+const CreateMessageSchema=sendRequest.shape.body;
 import {
   CreateArticleSchema,
   CreateArticleVersionSchema,
@@ -14,6 +16,7 @@ import {
   CreateSavedReplySchema,
   UpdateSavedReplySchema,
 } from "../src/app/modules/saved-reply/saved-reply.validation.js";
+import { createWorkspaceSchema as CreateWorkspaceSchema } from "../src/app/modules/workspace/workspace.validation.js";
 
 const uuid = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
 
@@ -25,16 +28,24 @@ test("upload intents enforce file type, name, and size boundaries", () => {
     bytes: 10 * 1024 * 1024,
   };
   assert.equal(CreateUploadIntentSchema.safeParse(valid).success, true);
+  assert.equal(
+    CreateUploadIntentSchema.safeParse({
+      ...valid,
+      fileName: "archive.zip",
+      contentType: "application/zip",
+    }).success,
+    false,
+  );
   assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, bytes: valid.bytes + 1 }).success, false);
   assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, fileName: "../invoice.pdf" }).success, false);
-  assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, contentType: "text/html" }).success, false);
+  assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, contentType: "not-a-mime-type" }).success, false);
 });
 
 test("messages reject customer-visible mentions and duplicate or excessive attachments", () => {
   const ids = Array.from({ length: 6 }, (_, index) => uuid(String(index + 1)));
   assert.equal(
     CreateMessageSchema.safeParse({
-      body: "Please review this.",
+      body: "Please review this.",clientMessageId:"test",
       visibility: "PUBLIC",
       mentionMemberIds: [ids[0]],
     }).success,
@@ -42,7 +53,7 @@ test("messages reject customer-visible mentions and duplicate or excessive attac
   );
   assert.equal(
     CreateMessageSchema.safeParse({
-      body: "Please review this.",
+      body: "Please review this.",clientMessageId:"test",
       visibility: "INTERNAL",
       mentionMemberIds: [uuid("2")],
     }).success,
@@ -80,4 +91,11 @@ test("feedback requires one to five stars and bounds optional comments", () => {
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 0 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 6 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 5, comment: "x".repeat(1001) }).success, false);
+});
+
+test("workspace creation requires a valid name, slug, and IANA time zone", () => {
+  const input = { name: "Support", slug: "support-team", timeZone: "Asia/Dhaka" };
+  assert.equal(CreateWorkspaceSchema.safeParse(input).success, true);
+  assert.equal(CreateWorkspaceSchema.safeParse({ ...input, slug: "Support Team" }).success, false);
+  assert.equal(CreateWorkspaceSchema.safeParse({ ...input, timeZone: "Not/AZone" }).success, false);
 });
