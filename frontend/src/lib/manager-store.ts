@@ -72,7 +72,14 @@ function readAll(): Record<string, BusinessConfig> {
 }
 
 export function readConfig(workspaceId: string): BusinessConfig {
-  return readAll()[workspaceId] ?? seedFor(workspaceId);
+  const config = readAll()[workspaceId] ?? seedFor(workspaceId);
+  // Data saved by an earlier step has no warning minutes or escalation contact: fill them in.
+  const d = config.deadlines;
+  for (const p of Object.keys(d.byPriority) as (keyof typeof d.byPriority)[]) {
+    d.byPriority[p].warningMinutes ??= DEFAULT_DEADLINES.byPriority[p].warningMinutes;
+  }
+  d.escalationContactId ??= null;
+  return config;
 }
 
 export function writeConfig(workspaceId: string, config: BusinessConfig) {

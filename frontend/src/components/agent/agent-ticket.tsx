@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, EyeOff, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 
 import { AiPanel } from "@/components/agent/ai-panel";
+import { SavedReplyPicker } from "@/components/agent/saved-reply-picker";
 import { DeadlineCard } from "@/components/agent/deadline-card";
 import { AttachmentList, AttachmentPicker } from "@/components/tickets/attachments";
 import { Stars } from "@/components/tickets/rating-card";
@@ -21,14 +22,13 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useChangeStaffTicket,
-  useSavedReplies,
   useSendStaffMessage,
   useStaffMembers,
   useStaffTicket,
 } from "@/hooks/use-agent";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { STAFF_REPLY_MAX, STATUS_TRANSITIONS, type MessageVisibility, type TicketChangeInput } from "@/types/agent";
+import { STAFF_REPLY_MAX, STATUS_TRANSITIONS, unfilledPlaceholders, type MessageVisibility, type TicketChangeInput } from "@/types/agent";
 import type { User } from "@/types/auth";
 import { PRIORITY_LABEL, PRIORITY_ORDER, STAFF_STATUS_LABEL, type Priority, type TicketStatus } from "@/types/ticket";
 
@@ -44,7 +44,6 @@ function isConflict(error: unknown) {
 function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; workspaceId: string; ticketId: string; user: User }) {
   const ticket = useStaffTicket(workspaceId, ticketId);
   const staff = useStaffMembers(workspaceId);
-  const saved = useSavedReplies(workspaceId);
   const send = useSendStaffMessage();
   const change = useChangeStaffTicket();
 
@@ -60,8 +59,11 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
     reset,
     setValue,
     getValues,
+    control,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { body: "" } });
+  const bodyText = useWatch({ control, name: "body" });
+  const blanks = unfilledPlaceholders(bodyText ?? "");
 
   if (ticket.isPending) {
     return <div className="h-64 animate-pulse rounded-xl bg-secondary" aria-label="Loading" />;
@@ -220,31 +222,24 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
                     </div>
                   )}
 
-                  {mode === "PUBLIC" && saved.data && saved.data.length > 0 && (
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="saved">Saved reply</Label>
-                      <Select
-                        id="saved"
-                        value=""
-                        onChange={(e) => {
-                          const reply = saved.data?.find((r) => r.id === e.target.value);
-                          if (reply) {
-                            const current = getValues("body").trim();
-                            setValue("body", current ? `${current}\n\n${reply.body}` : reply.body, { shouldValidate: true });
-                          }
-                        }}
-                      >
-                        <option value="">Insert a saved reply…</option>
-                        {saved.data.map((r) => (
-                          <option key={r.id} value={r.id}>{r.title}</option>
-                        ))}
-                      </Select>
-                    </div>
+                  {mode === "PUBLIC" && (
+                    <SavedReplyPicker
+                      workspaceId={workspaceId}
+                      onInsert={(text) => {
+                        const current = getValues("body").trim();
+                        setValue("body", current ? `${current}\n\n${text}` : text, { shouldValidate: true });
+                      }}
+                    />
                   )}
 
                   <Label htmlFor="reply">{mode === "INTERNAL" ? "Internal note (only the team sees it)" : "Your reply to the customer"}</Label>
                   <Textarea id="reply" rows={5} aria-invalid={!!errors.body} {...register("body")} />
                   {errors.body && <p className="text-sm text-destructive">{errors.body.message}</p>}
+                  {blanks.length > 0 && (
+                    <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-950">
+                      Fill in before sending: <strong>{blanks.map((b) => `{{${b}}}`).join(", ")}</strong>
+                    </p>
+                  )}
                   <AttachmentPicker files={files} onChange={setFiles} disabled={send.isPending} />
 
                   {mode === "PUBLIC" && (
@@ -260,7 +255,7 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
                   )}
 
                   <div>
-                    <Button type="submit" disabled={send.isPending}>
+                    <Button type="submit" disabled={send.isPending || (mode === "PUBLIC" && blanks.length > 0)}>
                       {send.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                       {send.isPending ? "Sending…" : mode === "INTERNAL" ? "Add note" : "Send reply"}
                     </Button>
@@ -275,13 +270,11 @@ function Workbench({ slug, workspaceId, ticketId, user }: { slug: string; worksp
           <DeadlineCard deadlines={t.deadlines} />
           {t.aiEnabled && (
             <AiPanel
-              slug={slug}
               workspaceId={workspaceId}
               ticketId={ticketId}
-              onUseDraft={(text) => {
-                setMode("PUBLIC");
-                setValue("body", text, { shouldValidate: true });
-              }}
+              version={t.version}
+              currentPriority={t.priority}
+              isManager={!!staff.data?.some((m) => m.id === user.id && m.roles.includes("MANAGER"))}
             />
           )}
           <Card>

@@ -4,6 +4,7 @@
  */
 export type AuditAction =
   | "BUSINESS_CREATED"
+  | "BUSINESS_PAID"
   | "BUSINESS_PAUSED"
   | "BUSINESS_RESUMED"
   | "ADMIN_ADDED"

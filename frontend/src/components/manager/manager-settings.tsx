@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useSettings, useUpdateSettings } from "@/hooks/use-manager";
+import { useBilling } from "@/hooks/use-payments";
+import { Badge } from "@/components/ui/badge";
+import { formatTaka, PAYMENT_STATUS_LABEL } from "@/types/payment";
 import { ApiError } from "@/lib/api-client";
 import type { BusinessSettings } from "@/types/manager";
 
@@ -61,7 +64,42 @@ function Content({ workspaceId }: { workspaceId: string }) {
   const settings = useSettings(workspaceId);
   if (settings.isPending) return <Skeleton className="h-96" />;
   if (settings.isError) return <ErrorBanner title="Could not load settings." message={settings.error.message} />;
-  return <Form workspaceId={workspaceId} initial={settings.data} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <Form workspaceId={workspaceId} initial={settings.data} />
+      <BillingCard workspaceId={workspaceId} />
+    </div>
+  );
+}
+
+/** The one-time setup fee: paid, waiting, or none (created by ResolveDesk's own team). */
+function BillingCard({ workspaceId }: { workspaceId: string }) {
+  const billing = useBilling(workspaceId);
+  if (billing.isPending) return <Skeleton className="h-28" />;
+  if (billing.isError) return <ErrorBanner title="Could not load billing." message={billing.error.message} />;
+  const { required, payment } = billing.data;
+  return (
+    <Card>
+      <CardContent className="flex max-w-xl flex-col gap-2 p-6">
+        <h2 className="text-lg font-bold">Setup fee</h2>
+        {!required || !payment ? (
+          <p className="text-[15px] text-muted-foreground">
+            {required ? "The setup fee has not been paid yet." : "No setup fee. ResolveDesk set this business up for you."} There are no plans and no limits.
+          </p>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <Badge variant={payment.status === "SUCCEEDED" ? "success" : payment.status === "PENDING" ? "warning" : "danger"}>{PAYMENT_STATUS_LABEL[payment.status]}</Badge>
+              <span className="text-[15px]">{formatTaka(payment.amount)} with bKash, one time</span>
+            </div>
+            {payment.status === "SUCCEEDED" && payment.paidAt && (
+              <p className="text-sm text-muted-foreground">Paid on {new Date(payment.paidAt).toLocaleDateString()}. bKash transaction number: {payment.trxId}</p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 /** /b/<slug>/manager/settings */

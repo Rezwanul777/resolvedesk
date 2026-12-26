@@ -214,7 +214,7 @@ export function CreateBusinessForm({ mode, onCreated, onCancel }: Props) {
       <div className="flex flex-wrap gap-3 pt-1">
         <Button type="submit" size="lg" disabled={create.isPending || taken}>
           {create.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {create.isPending ? "Creating…" : "Create business"}
+          {create.isPending ? "Creating…" : mode === "self" ? "Create business and pay" : "Create business"}
         </Button>
         {onCancel && (
           <Button type="button" variant="outline" size="lg" onClick={onCancel}>

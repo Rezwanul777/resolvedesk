@@ -51,7 +51,17 @@ export type ManagerCategory = {
 
 export type SaveCategoryInput = { id?: string; name: string; teamId: string; active: boolean };
 
-export type DeadlineTimes = { firstReplyMinutes: number; resolveMinutes: number };
+export type DeadlineTimes = {
+  firstReplyMinutes: number;
+  resolveMinutes: number;
+  /** Warn this many minutes before a deadline. Must not be longer than the first-reply time. */
+  warningMinutes: number;
+};
+
+/** How long before a deadline the warning starts, with a safe fallback for older saved data. */
+export function warnMinutesOf(t: { firstReplyMinutes: number; resolveMinutes: number; warningMinutes?: number }, window: number): number {
+  return t.warningMinutes ?? Math.round(window * 0.2);
+}
 
 export type DeadlinePolicy = {
   byPriority: Record<Priority, DeadlineTimes>;
@@ -63,6 +73,8 @@ export type DeadlinePolicy = {
   workingDays: number[];
   pauseWhileWaiting: boolean;
   warnManager: boolean;
+  /** Someone (a team member) who is also told when a deadline is close or missed. null = only Managers and the assignee. */
+  escalationContactId: string | null;
 };
 
 export const DURATION_CHOICES = [15, 30, 60, 120, 240, 480, 1440, 2880, 4320, 7200] as const;
@@ -80,6 +92,9 @@ export function formatMinutes(total: number): string {
 export type SaveSavedReplyInput = { id?: string; title: string; body: string };
 
 export type DashboardPeriod = "1d" | "7d" | "30d";
+
+/** Show one team's or one agent's numbers. Leave both out for the whole business. */
+export type DashboardFilters = { teamId?: string; agentId?: string };
 
 export type AtRiskTicket = {
   id: string;
@@ -104,6 +119,9 @@ export type Dashboard = {
   /** Average stars (1 to 5) from customer ratings in the period, or null when none. */
   averageRating: number | null;
   ratingCount: number;
+  /** Tickets created in the period, and open tickets older than the period. */
+  created: number;
+  backlog: number;
   workload: { name: string; open: number }[];
   byStatus: { status: string; count: number }[];
   atRisk: AtRiskTicket[];
@@ -118,10 +136,10 @@ export type Invitation = {
 
 export const DEFAULT_DEADLINES: DeadlinePolicy = {
   byPriority: {
-    URGENT: { firstReplyMinutes: 30, resolveMinutes: 240 },
-    HIGH: { firstReplyMinutes: 120, resolveMinutes: 480 },
-    MEDIUM: { firstReplyMinutes: 240, resolveMinutes: 2880 },
-    LOW: { firstReplyMinutes: 1440, resolveMinutes: 7200 },
+    URGENT: { firstReplyMinutes: 30, resolveMinutes: 240, warningMinutes: 15 },
+    HIGH: { firstReplyMinutes: 120, resolveMinutes: 480, warningMinutes: 30 },
+    MEDIUM: { firstReplyMinutes: 240, resolveMinutes: 2880, warningMinutes: 60 },
+    LOW: { firstReplyMinutes: 1440, resolveMinutes: 7200, warningMinutes: 240 },
   },
   workingHoursOnly: true,
   opens: "09:00",
@@ -129,4 +147,5 @@ export const DEFAULT_DEADLINES: DeadlinePolicy = {
   workingDays: [0, 1, 2, 3, 4],
   pauseWhileWaiting: true,
   warnManager: true,
+  escalationContactId: null,
 };

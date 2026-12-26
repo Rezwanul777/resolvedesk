@@ -15,6 +15,7 @@ const TEXT: Record<AuditAction, string> = {
   BUSINESS_CREATED: "created the business",
   BUSINESS_PAUSED: "paused the business",
   BUSINESS_RESUMED: "resumed the business",
+  BUSINESS_PAID: "received the setup fee for the business",
   ADMIN_ADDED: "added a platform admin:",
   ADMIN_REMOVED: "removed a platform admin:",
 };

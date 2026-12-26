@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { useDashboard } from "@/hooks/use-manager";
+import { useDashboard, useMembers, useTeams } from "@/hooks/use-manager";
 import { cn } from "@/lib/utils";
 import { formatMinutes, type DashboardPeriod } from "@/types/manager";
 
@@ -57,18 +57,38 @@ function Content({ slug, workspaceId }: { slug: string; workspaceId: string }) {
   const [period, setPeriod] = useState<DashboardPeriod>("7d");
   // Read once, so the page does not shift while it is open.
   const [now] = useState(() => Date.now());
-  const data = useDashboard(workspaceId, period);
+  const [teamId, setTeamId] = useState("");
+  const [agentId, setAgentId] = useState("");
+  const teams = useTeams(workspaceId);
+  const members = useMembers(workspaceId);
+  const data = useDashboard(workspaceId, period, { teamId: teamId || undefined, agentId: agentId || undefined });
 
   return (
     <>
       <SetupChecklist slug={slug} workspaceId={workspaceId} />
-      <div className="mb-5 w-48">
-        <Label htmlFor="period">Period</Label>
-        <Select id="period" className="mt-1.5" value={period} onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}>
-          <option value="1d">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-        </Select>
+      <div className="mb-5 flex flex-wrap gap-4">
+        <div className="w-48">
+          <Label htmlFor="period">Period</Label>
+          <Select id="period" className="mt-1.5" value={period} onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}>
+            <option value="1d">Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </Select>
+        </div>
+        <div className="w-48">
+          <Label htmlFor="team">Team</Label>
+          <Select id="team" className="mt-1.5" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+            <option value="">All teams</option>
+            {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </div>
+        <div className="w-48">
+          <Label htmlFor="agent">Agent</Label>
+          <Select id="agent" className="mt-1.5" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+            <option value="">All agents</option>
+            {members.data?.filter((m) => m.status === "ACTIVE").map((m) => <option key={m.id} value={m.id}>{m.name ?? m.email}</option>)}
+          </Select>
+        </div>
       </div>
 
       {data.isPending ? (
@@ -95,9 +115,11 @@ function Content({ slug, workspaceId }: { slug: string; workspaceId: string }) {
               value={data.data.averageResolutionMinutes === null ? "No data" : formatMinutes(data.data.averageResolutionMinutes)}
               hint="Resolved in this period"
             />
+            <Kpi label="New tickets" value={String(data.data.created)} hint="Created in this period" />
+            <Kpi label="Backlog" value={String(data.data.backlog)} hint="Still open, older than this period" tone={data.data.backlog > 0 ? "bad" : "good"} />
             <Kpi
               label="Customer rating"
-              value={data.data.averageRating === null ? "No ratings" : `${data.data.averageRating} / 5`}
+              value={data.data.averageRating === null ? "No ratings yet" : `${data.data.averageRating} / 5`}
               hint={`${data.data.ratingCount} rating${data.data.ratingCount === 1 ? "" : "s"} in this period`}
             />
           </div>

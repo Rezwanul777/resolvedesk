@@ -18,7 +18,7 @@ export function useStaffBusiness(slug: string) {
   const membership = mine.data?.find((m) => m.workspace.slug === slug);
   const roles = membership?.roles ?? [];
   const fromMembership: PublicWorkspace | undefined = membership
-    ? { id: membership.workspace.id, name: membership.workspace.name, slug: membership.workspace.slug }
+    ? { id: membership.workspace.id, name: membership.workspace.name, slug: membership.workspace.slug, status: membership.workspace.status }
     : undefined;
   const data = fromMembership ?? publicBusiness.data;
 

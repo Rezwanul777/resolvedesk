@@ -89,7 +89,16 @@ export type ChangeTicketInput = {
 
 export type StaffMember = { id: string; name: string; roles: string[] };
 
-export type SavedReply = { id: string; title: string; body: string };
+/** SHARED are the Manager's, read-only for agents. PERSONAL are one agent's own. No scope means shared. */
+export type SavedReplyScope = "SHARED" | "PERSONAL";
+export type SavedReply = { id: string; title: string; body: string; scope?: SavedReplyScope };
+
+/** A saved reply may hold blanks like {{order number}} that the agent must fill in before sending. */
+export const PLACEHOLDER_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g;
+
+export function unfilledPlaceholders(text: string): string[] {
+  return [...new Set([...text.matchAll(PLACEHOLDER_PATTERN)].map((m) => m[1]))];
+}
 
 /** Which statuses a ticket may move to from its current one. */
 export const STATUS_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {

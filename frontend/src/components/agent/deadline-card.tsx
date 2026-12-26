@@ -34,7 +34,7 @@ function Row({ label, clock, now }: { label: string; clock: DeadlineClock; now: 
     tone = "text-muted-foreground";
   } else {
     const left = new Date(clock.dueAt).getTime() - now;
-    const label = deadlineLabel(clock.dueAt, clock.windowMinutes, now);
+    const label = deadlineLabel(clock.dueAt, clock.warnMinutes, now);
     if (label === "OVERDUE") {
       icon = <AlertTriangle className="size-4" aria-hidden="true" />;
       text = `${DEADLINE_LABEL_TEXT[label]} by ${span(left)}`;

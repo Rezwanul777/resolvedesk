@@ -1,4 +1,11 @@
-export type ArticleStatus = "DRAFT" | "PUBLISHED";
+/** WITHDRAWN: taken down from the help centre, kept for the Manager. */
+export type ArticleStatus = "DRAFT" | "PUBLISHED" | "WITHDRAWN";
+
+export const ARTICLE_STATUS_LABEL: Record<ArticleStatus, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  WITHDRAWN: "Withdrawn",
+};
 
 /** What a customer sees in lists and suggestions. */
 export type ArticleSummary = {

@@ -103,14 +103,14 @@ function checkSlug(db: Db, slug: string) {
   }
 }
 
-function makeWorkspace(input: CreateWorkspaceInput): Workspace {
+function makeWorkspace(input: CreateWorkspaceInput, status: WorkspaceStatus = "ACTIVE"): Workspace {
   return {
     id: crypto.randomUUID(),
     name: input.name.trim(),
     slug: input.slug,
     timeZone: input.timeZone,
     portalEnabled: true,
-    status: "ACTIVE",
+    status,
     createdAt: new Date().toISOString(),
   };
 }
@@ -152,7 +152,8 @@ export async function createWorkspace(input: CreateWorkspaceInput): Promise<Work
   const user = await requireUser();
   const db = readDb();
   checkSlug(db, input.slug);
-  const workspace = makeWorkspace(input);
+  // Self-service businesses wait for the one-time setup fee. (The super admin creates them for free.)
+  const workspace = makeWorkspace(input, "PENDING_PAYMENT");
   db.workspaces.push(workspace);
   db.members.push({
     workspaceId: workspace.id,
@@ -243,6 +244,9 @@ export async function setWorkspaceStatus(id: string, status: WorkspaceStatus): P
   const db = readDb();
   const workspace = db.workspaces.find((w) => w.id === id);
   if (!workspace) throw new ApiError("Business not found.", { status: 404 });
+  if (workspace.status === "PENDING_PAYMENT") {
+    throw new ApiError("This business has not paid its setup fee yet.", { status: 409, code: "PAYMENT_REQUIRED" });
+  }
   workspace.status = status;
   writeDb(db);
   recordAudit(admin.name, status === "SUSPENDED" ? "BUSINESS_PAUSED" : "BUSINESS_RESUMED", `${workspace.name} (/b/${workspace.slug})`);
@@ -444,4 +448,14 @@ export function updateWorkspaceFields(
   if (patch.portalEnabled !== undefined) workspace.portalEnabled = patch.portalEnabled;
   writeDb(db);
   return workspace;
+}
+
+/** Called by the payments mock when bKash says the fee is paid. The real backend does this itself. */
+export function activateWorkspaceAfterPayment(workspaceId: string, payerName: string) {
+  const db = readDb();
+  const workspace = db.workspaces.find((w) => w.id === workspaceId);
+  if (!workspace || workspace.status !== "PENDING_PAYMENT") return;
+  workspace.status = "ACTIVE";
+  writeDb(db);
+  recordAudit(payerName, "BUSINESS_PAID", `${workspace.name} (/b/${workspace.slug})`);
 }

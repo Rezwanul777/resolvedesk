@@ -34,7 +34,7 @@ function Editor({ workspaceId, reply, onDone }: { workspaceId: string; reply: Sa
           <Label htmlFor="sr-body">Message</Label>
           <Textarea id="sr-body" rows={6} value={body} onChange={(e) => setBody(e.target.value)} aria-invalid={!!fields.body} />
           <FieldError message={fields.body} />
-          <p className="text-sm text-muted-foreground">Agents can edit the text before they send it.</p>
+          <p className="text-sm text-muted-foreground">Agents see these in their Shared tab and can edit the text before they send it. Use {"{{"}order number{"}}"} for a blank the agent must fill in. Agents cannot change shared replies.</p>
         </div>
         {save.isError && !Object.keys(fields).length && <ErrorBanner title="Could not save." message={save.error.message} />}
         <div className="flex flex-wrap gap-3">

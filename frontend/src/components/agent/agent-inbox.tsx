@@ -30,7 +30,7 @@ const PAGE_SIZE = 10;
 function NextDueText({ due }: { due: NextDue | null }) {
   const [now] = useState(() => Date.now());
   if (!due) return <span className="text-sm text-muted-foreground">No deadline running</span>;
-  const label = deadlineLabel(due.dueAt, due.windowMinutes, now);
+  const label = deadlineLabel(due.dueAt, due.warnMinutes, now);
   const mins = Math.abs(Math.round((new Date(due.dueAt).getTime() - now) / 60_000));
   const span = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h` : `${Math.floor(mins / 1440)} d`;
   return (
@@ -82,7 +82,10 @@ function Inbox_({ slug, workspaceId, businessName }: { slug: string; workspaceId
     <div className="flex flex-col gap-6">
       <div>
         <p className="text-sm font-semibold text-muted-foreground">{businessName}</p>
-        <h1 className="text-[30px] font-bold leading-tight">Agent inbox</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[30px] font-bold leading-tight">Agent inbox</h1>
+          <Link href={`/b/${slug}/agent/articles`} className="text-[15px] font-semibold text-primary hover:underline">Help articles</Link>
+        </div>
       </div>
 
       <div role="tablist" aria-label="Ticket views" className="flex flex-wrap gap-2">

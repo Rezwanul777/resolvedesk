@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useDeadlines, useSaveDeadlines } from "@/hooks/use-manager";
+import { useDeadlines, useMembers, useSaveDeadlines } from "@/hooks/use-manager";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATION_CHOICES, formatMinutes, type DeadlinePolicy } from "@/types/manager";
@@ -29,6 +29,7 @@ function DurationSelect({ id, label, value, onChange }: { id: string; label: str
 
 function Form({ workspaceId, initial }: { workspaceId: string; initial: DeadlinePolicy }) {
   const save = useSaveDeadlines(workspaceId);
+  const members = useMembers(workspaceId);
   const [policy, setPolicy] = useState<DeadlinePolicy>(initial);
   const fields = save.error instanceof ApiError ? save.error.fields : {};
   const set = (patch: Partial<DeadlinePolicy>) => setPolicy((p) => ({ ...p, ...patch }));
@@ -45,6 +46,7 @@ function Form({ workspaceId, initial }: { workspaceId: string; initial: Deadline
                 <th scope="col" className="px-4 py-3 font-semibold">Priority</th>
                 <th scope="col" className="px-4 py-3 font-semibold">First reply within</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Resolve within</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Warn before</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -57,6 +59,10 @@ function Form({ workspaceId, initial }: { workspaceId: string; initial: Deadline
                   <td className="px-4 py-3">
                     <DurationSelect id={`resolve-${p}`} label={`${PRIORITY_LABEL[p]}: resolve within`} value={policy.byPriority[p].resolveMinutes} onChange={(v) => setTimes(p, { resolveMinutes: v })} />
                     <FieldError message={fields[`resolve-${p}`]} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <DurationSelect id={`warn-${p}`} label={`${PRIORITY_LABEL[p]}: warn before the deadline`} value={policy.byPriority[p].warningMinutes} onChange={(v) => setTimes(p, { warningMinutes: v })} />
+                    <FieldError message={fields[`warn-${p}`]} />
                   </td>
                 </tr>
               ))}
@@ -106,7 +112,18 @@ function Form({ workspaceId, initial }: { workspaceId: string; initial: Deadline
               </>
             )}
             <Switch checked={policy.pauseWhileWaiting} onCheckedChange={(v) => set({ pauseWhileWaiting: v })} label="Pause the clock while waiting for the customer" />
-            <Switch checked={policy.warnManager} onCheckedChange={(v) => set({ warnManager: v })} label="Warn before a deadline passes" hint="Managers and the assignee are notified when 20 percent of the time is left." />
+            <Switch checked={policy.warnManager} onCheckedChange={(v) => set({ warnManager: v })} label="Warn before a deadline passes" hint="Managers and the assignee are told when a ticket gets inside its warning time, and again if the deadline is missed." />
+            {policy.warnManager && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="escalation">Escalation contact</Label>
+                <Select id="escalation" value={policy.escalationContactId ?? ""} onChange={(e) => set({ escalationContactId: e.target.value || null })} aria-invalid={!!fields.escalationContactId}>
+                  <option value="">Nobody extra (Managers and the assignee only)</option>
+                  {members.data?.filter((m) => m.status === "ACTIVE").map((m) => <option key={m.id} value={m.id}>{m.name ?? m.email}</option>)}
+                </Select>
+                <FieldError message={fields.escalationContactId} />
+                <p className="text-sm text-muted-foreground">This person is also told about warnings and missed deadlines, and about tickets nobody owns.</p>
+              </div>
+            )}
             {save.isError && !Object.keys(fields).length && <ErrorBanner title="Could not save." message={save.error.message} />}
             {save.isSuccess && <SuccessBanner>Deadlines saved. They apply to new and open tickets.</SuccessBanner>}
             <div><Button disabled={save.isPending} onClick={() => save.mutate(policy)}>{save.isPending ? "Saving…" : "Save deadlines"}</Button></div>
