@@ -43,7 +43,7 @@ export default function DashboardTopbar({ role }: Props) {
     pathname.split("/").filter(Boolean).at(-1)?.replaceAll("-", " ") ??
     "Dashboard";
 
-  const basePath = role === "manager" ? "/manager" : "/portal";
+  const basePath = role === "manager" ? "/Manager" : "/customer";
 
   return (
     <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-6">

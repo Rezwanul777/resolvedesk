@@ -15,7 +15,7 @@ const publicLinks = [
   { href: "/#ai", label: "AI assistance" },
 ];
 
-const customerLinks = [{ href: "/dashboard", label: "Dashboard" }];
+const customerLinks = [{ href: "/customer", label: "Dashboard" }];
 
 export function SiteHeader() {
   const { data: user, isPending } = useCurrentUser();

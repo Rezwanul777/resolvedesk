@@ -42,27 +42,27 @@ const managerGroups = [
   {
     title: "WORKSPACE",
     items: [
-      { label: "Dashboard", href: "/manager", icon: LayoutDashboard },
-      { label: "All Tickets", href: "/manager/tickets", icon: Ticket },
-      { label: "Customers", href: "/manager/customers", icon: Users },
-      { label: "Team Management", href: "/manager/team", icon: UserRound },
+      { label: "Dashboard", href: "/Manager", icon: LayoutDashboard },
+      { label: "All Tickets", href: "/Manager/tickets", icon: Ticket },
+      { label: "Customers", href: "/Manager/customers", icon: Users },
+      { label: "Team Management", href: "/Manager/team", icon: UserRound },
     ],
   },
   {
     title: "MANAGEMENT",
     items: [
-      { label: "SLA Management", href: "/manager/sla", icon: Clock3 },
-      { label: "Automation", href: "/manager/automation", icon: Workflow },
-      { label: "Analytics", href: "/manager/analytics", icon: ChartNoAxesCombined },
-      { label: "Knowledge Base", href: "/manager/knowledge-base", icon: BookOpen },
+      { label: "SLA Management", href: "/Manager/sla", icon: Clock3 },
+      { label: "Automation", href: "/Manager/automation", icon: Workflow },
+      { label: "Analytics", href: "/Manager/analytics", icon: ChartNoAxesCombined },
+      { label: "Knowledge Base", href: "/Manager/knowledge-base", icon: BookOpen },
     ],
   },
   {
     title: "PREFERENCES",
     items: [
-      { label: "Notifications", href: "/manager/notifications", icon: Bell },
-      { label: "Settings", href: "/manager/settings", icon: Settings },
-      { label: "My Profile", href: "/manager/profile", icon: User },
+      { label: "Notifications", href: "/Manager/notifications", icon: Bell },
+      { label: "Settings", href: "/Manager/settings", icon: Settings },
+      { label: "My Profile", href: "/Manager/profile", icon: User },
     ],
   },
 ];
@@ -71,18 +71,18 @@ const customerGroups = [
   {
     title: "MY WORKSPACE",
     items: [
-      { label: "Dashboard", href: "/portal", icon: LayoutDashboard },
-      { label: "My Tickets", href: "/portal/tickets", icon: Ticket },
-      { label: "Create Ticket", href: "/portal/create-ticket", icon: PlusCircle },
-      { label: "Knowledge Base", href: "/portal/knowledge-base", icon: BookOpen },
+      { label: "Dashboard", href: "/customer", icon: LayoutDashboard },
+      { label: "My Tickets", href: "/customer/tickets", icon: Ticket },
+      { label: "Create Ticket", href: "/customer/create-ticket", icon: PlusCircle },
+      { label: "Knowledge Base", href: "/customer/knowledge-base", icon: BookOpen },
     ],
   },
   {
     title: "ACCOUNT",
     items: [
-      { label: "Notifications", href: "/portal/notifications", icon: Bell },
-      { label: "My Profile", href: "/portal/profile", icon: User },
-      { label: "Settings", href: "/portal/settings", icon: Settings },
+      { label: "Notifications", href: "/customer/notifications", icon: Bell },
+      { label: "My Profile", href: "/customer/profile", icon: User },
+      { label: "Settings", href: "/customer/settings", icon: Settings },
     ],
   },
 ];
@@ -141,7 +141,7 @@ export default function DashboardSidebar({
             <div className="space-y-1">
               {group.items.map((item: NavItem) => {
                 const active =
-                  item.href === `/${role === "manager" ? "manager" : "portal"}`
+                  item.href === `/${role === "manager" ? "Manager" : "customer"}`
                     ? pathname === item.href
                     : pathname === item.href ||
                       pathname.startsWith(`${item.href}/`);
@@ -178,7 +178,7 @@ export default function DashboardSidebar({
             Our support team is here to help you.
           </p>
           <Link
-            href={role === "manager" ? "/manager/knowledge-base" : "/portal/knowledge-base"}
+            href={role === "manager" ? "/Manager/knowledge-base" : "/customer/knowledge-base"}
             onClick={onNavigate}
             className="mt-3 inline-block text-xs font-bold underline underline-offset-4"
           >

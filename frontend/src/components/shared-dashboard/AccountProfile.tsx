@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 
-import { useCurrentUser, useUploadProfileImage } from "@/hooks/use-auth";
+import { useUploadProfileImage } from "@/hooks/use-auth";
+import { useRequireUser } from "@/hooks/use-require-user";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,7 @@ export default function AccountProfile({
   title: string;
   description: string;
 }) {
-  const { data: user, isPending, isError, error } = useCurrentUser();
+  const { user, isPending, isError, error } = useRequireUser();
   const upload = useUploadProfileImage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState("");
@@ -23,7 +24,7 @@ export default function AccountProfile({
     return <div className="h-64 animate-pulse rounded-2xl bg-slate-100" aria-label="Loading profile" />;
   }
   if (isError) {
-    return <p role="alert" className="text-sm text-destructive">Could not load your profile. {error.message}</p>;
+    return <p role="alert" className="text-sm text-destructive">Could not load your profile. {error?.message}</p>;
   }
   if (!user) {
     return <p role="status">Redirecting to sign in…</p>;

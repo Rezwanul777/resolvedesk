@@ -13,7 +13,7 @@ import type { Role } from "@/types/auth";
  */
 export function useRequireUser(role?: Role) {
   const router = useRouter();
-  const { data: user, isPending } = useCurrentUser();
+  const { data: user, isPending, isError, error } = useCurrentUser();
 
   useEffect(() => {
     if (!isPending && !user) {
@@ -26,6 +26,8 @@ export function useRequireUser(role?: Role) {
   return {
     user: user ?? null,
     isPending,
+    isError,
+    error,
     allowed: !!user && (!role || user.role === role),
   };
 }
