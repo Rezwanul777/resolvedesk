@@ -3,6 +3,29 @@ import httpStatus from "http-status";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import { AuthService } from "./auth.service.js";
+import config from "../../config/index.js";
+
+const ACCESS_TOKEN_MAX_AGE = 1000 * 60 * 60 * 24;
+const REFRESH_TOKEN_MAX_AGE = 1000 * 60 * 60 * 24 * 7;
+
+function sessionCookieOptions(maxAge: number) {
+	const secure = config.node_env === "production";
+	const sameSite: "none" | "lax" = secure ? "none" : "lax";
+	return { httpOnly: true, secure, sameSite, maxAge, path: "/" };
+}
+
+function setSessionCookies(res: Response, accessToken: string, refreshToken: string): void {
+	res.cookie("accessToken", accessToken, sessionCookieOptions(ACCESS_TOKEN_MAX_AGE));
+	res.cookie("refreshToken", refreshToken, sessionCookieOptions(REFRESH_TOKEN_MAX_AGE));
+}
+
+function clearSessionCookies(res: Response): void {
+	const secure = config.node_env === "production";
+	const sameSite: "none" | "lax" = secure ? "none" : "lax";
+	const options = { httpOnly: true, secure, sameSite, path: "/" };
+	res.clearCookie("accessToken", options);
+	res.clearCookie("refreshToken", options);
+}
 const registeruser = catchAsync(async (req: Request, res: Response) => {
 
 	const payload = req.body;
@@ -24,18 +47,7 @@ const verifyuserEmail = catchAsync(async (req: Request, res: Response) => {
 
 	const { accessToken, refreshToken, user } = result;
 
-	res.cookie("accessToken", accessToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24, // 24 hour or 1 day
-	});
-	res.cookie("refreshToken", refreshToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-	});
+	setSessionCookies(res, accessToken, refreshToken);
 
 	sendResponse(res, {
 		statusCode: httpStatus.CREATED,
@@ -54,18 +66,7 @@ const loginUser = catchAsync(async (req: Request, res: Response) => {
 	const result = await AuthService.loginUser(payload);
 	const { accessToken, refreshToken, user } = result;
 
-	res.cookie("accessToken", accessToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24, // 24 hour or 1 day
-	});
-	res.cookie("refreshToken", refreshToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-	});
+	setSessionCookies(res, accessToken, refreshToken);
 
 	res.status(httpStatus.OK).json({
 		success: true,
@@ -99,18 +100,7 @@ const refreshToken = catchAsync(async (req: Request, res: Response) => {
 	const result = await AuthService.refreshToken(req.cookies.refreshToken);
 	const { accessToken, refreshToken: newRefreshToken } = result;
 
-	res.cookie("accessToken", accessToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24, // 24 hour or 1 day
-	});
-	res.cookie("refreshToken", newRefreshToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-	});
+	setSessionCookies(res, accessToken, newRefreshToken);
 
 	sendResponse(res, {
 		statusCode: httpStatus.OK,
@@ -128,18 +118,7 @@ const googleLogin = catchAsync(async (req: Request, res: Response) => {
 	const result = await AuthService.googleLogin(payload);
 	const { accessToken, refreshToken } = result;
 
-	res.cookie("accessToken", accessToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24, // 24 hour or 1 day
-	});
-	res.cookie("refreshToken", refreshToken, {
-		httpOnly: true,
-		secure: false,
-		sameSite: "none",
-		maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
-	});
+	setSessionCookies(res, accessToken, refreshToken);
 
 	sendResponse(res, {
 		statusCode: httpStatus.OK,
@@ -170,12 +149,20 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
 	const payload= req.body;
 	await AuthService.resetPassword(payload)
 
-	
-
 	sendResponse(res, {
 		statusCode: httpStatus.OK,
 		success: true,
 		message: "Password Change successfully",
+		data: null,
+	});
+});
+
+const logout = catchAsync(async (_req: Request, res: Response) => {
+	clearSessionCookies(res);
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "User logged out successfully",
 		data: null,
 	});
 });
@@ -188,5 +175,6 @@ export const AuthController = {
 	refreshToken,
 	googleLogin,
 	forgotPassword,
-	resetPassword
+	resetPassword,
+	logout,
 };

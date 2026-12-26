@@ -18,7 +18,8 @@ const getAllUsers = catchAsync(
       statusCode: httpStatus.OK,
       success: true,
       message: "Users retrieved successfully",
-      data: result,
+      data: result.data,
+      meta: result.meta,
     });
   }
 );

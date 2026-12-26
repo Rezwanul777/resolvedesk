@@ -12,7 +12,7 @@
     "build": "tsc --project tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/startup.test.ts",
+    "test": "node --import tsx --test tests/startup.test.ts tests/supporting-features.validation.test.ts",
     "db:check": "node --import tsx src/scripts/check-database.ts",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",

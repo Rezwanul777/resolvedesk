@@ -26,9 +26,10 @@ router.post("/login",
 	AuthController.loginUser);
 router.get(
 	"/me",
-	auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.ADMIN),
+	auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
 	AuthController.getMe,
 );
+router.post("/logout", AuthController.logout);
 router.post("/refresh-token", AuthController.refreshToken);
 router.post("/google", AuthController.googleLogin);
 router.post("/forgot-password",

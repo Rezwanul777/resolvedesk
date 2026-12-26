@@ -26,7 +26,7 @@ In Git Bash, macOS, or Linux, use `cp .env.example .env` instead of `Copy-Item`.
 Set `DATABASE_URL` before starting the API. Authentication also needs separate
 `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values. Configure Redis and SMTP
 for email OTP flows, Google credentials for Google sign-in, and Cloudinary
-credentials for profile-image uploads. `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`,
+credentials for profile-image uploads and private ticket attachments. `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`,
 and `SUPER_ADMIN_PASSWORD` are only needed when running the admin seed; the
 seeded user's role is `ADMIN`.
 
@@ -90,14 +90,38 @@ Place each new module's routes, validation, controller, and service in `src/app/
 | Phase | Packages |
 | --- | --- |
 | Core | Express, Zod, node-postgres, Prisma, bcrypt, JWT, Redis, SMTP, Google OAuth, Cloudinary, CORS, Helmet, and cookie parsing. Development tools include Prisma CLI, TypeScript, and tsx. |
-| First Supporting feature | Add `socket.io` on the backend and `socket.io-client` on the frontend. Save replies through REST, then publish live updates to authorized ticket participants. |
+| Supporting | REST APIs for private attachments, saved replies, versioned articles, feedback/CSAT, and staff mentions. Socket.IO live updates can be added for authorized ticket participants. |
 | AI | Add the provider SDK when selected. The starter runs without Redis, a background worker, vector search, or AI credentials. |
 
-## After you add Prisma models
+## Supporting APIs
 
-The Prisma schema is split across `prisma/` and currently defines users and
-admin audit logs. Apply it to your development database before using the
-authentication and admin endpoints.
+All routes below are under `/api/v1` and require authentication unless the
+upload URL itself is used. Workspace-scoped list/create requests include
+`workspaceId` as a query parameter or request field.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /uploads` | Create a short-lived upload intent with `workspaceId`, `fileName`, `contentType`, and `bytes`. Returns `uploadId`, `uploadUrl`, and `expiresAt`. |
+| `PUT {uploadUrl}` | Upload the raw file body using the declared content type. The one-time URL is bound to the creating member and workspace. |
+| `GET /attachments/:id/download` | Return a five-minute signed URL after checking ticket/message access. Internal attachments are staff-only. |
+| `POST /tickets/workspace/:workspaceId/:ticketId/messages` | Create public or internal messages, optionally with attachment upload IDs and staff-only mentions. |
+| `GET, POST /saved-replies` | List shared and caller-owned templates or create personal/shared templates. Shared creation is manager-only. |
+| `PATCH, DELETE /saved-replies/:id` | Update or remove a personal template as its owner, or a shared template as a manager. |
+| `GET /articles`, `GET /articles/:id` | Read published articles as a member; staff may also read drafts. |
+| `POST /articles`, `POST /articles/:id/versions` | Create a draft article and immutable draft versions. |
+| `PUT /articles/:id/publication` | Publish a version or withdraw an article; manager-only. |
+| `POST /tickets/:id/feedback` | Let the requester rate a resolved/closed ticket once; workspace CSAT totals update transactionally. |
+
+Uploads are limited to five attachments per message, 10 MB per file, and PDF,
+PNG, or JPEG. The backend verifies the content signature, stores files as
+private authenticated Cloudinary assets, and periodically removes expired
+staging uploads.
+
+## Prisma migrations
+
+The Prisma schema is split across `prisma/` and defines workspace/ticket
+models plus attachments, saved replies, articles, mentions, notifications,
+and feedback. Apply it to your development database before using these APIs.
 
 Run these commands against your development database.
 

@@ -11,7 +11,10 @@ model Message {
   author          Member     @relation("MessageAuthor", fields: [workspaceId, authorId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
   ticketId        String     @db.Uuid
   ticket          Ticket     @relation("MessageTicket", fields: [workspaceId, ticketId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  attachments     Attachment[] @relation("MessageAttachments")
+  mentions        Mention[]
 
   @@unique([ticketId, authorId, clientMessageId])
+  @@unique([workspaceId, id])
   @@index([ticketId, createdAt, id])
 }
