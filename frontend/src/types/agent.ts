@@ -1,4 +1,4 @@
-import type { TicketDeadlines } from "@/types/ai";
+import type { NextDue, TicketDeadlines } from "@/types/ai";
 import type { Attachment } from "@/types/attachment";
 import type { Category, Priority, TicketRating, TicketStatus } from "@/types/ticket";
 
@@ -16,6 +16,8 @@ export type StaffTicketSummary = {
   category: Category | null;
   requester: Person & { email: string };
   assignee: Person | null;
+  /** The deadline that matters next, or null when none is running. */
+  nextDue: NextDue | null;
 };
 
 export type MessageVisibility = "PUBLIC" | "INTERNAL";
@@ -54,6 +56,9 @@ export type StaffListQuery = {
   view: InboxView;
   status?: TicketStatus;
   priority?: Priority;
+  categoryId?: string;
+  /** A person id. Combine with `view` "all". */
+  assigneeId?: string;
   search?: string;
 };
 

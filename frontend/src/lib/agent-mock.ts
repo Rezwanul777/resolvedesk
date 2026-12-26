@@ -16,7 +16,7 @@ import {
   writeDb,
   type StoredActivity,
 } from "@/lib/tickets-mock";
-import { fakeUpload } from "@/lib/attachments";
+import { fakeUpload } from "@/lib/attachment";
 import { notify } from "@/lib/notify-store";
 import { findRelatedArticles } from "@/lib/articles-mock";
 import { readConfig } from "@/lib/manager-store";

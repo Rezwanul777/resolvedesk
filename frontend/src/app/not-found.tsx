@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageShell } from "@/components/ui/page-shell";
 
 export default function NotFound() {
   return (

@@ -2,6 +2,7 @@
  * MOCK WORKSPACE API (frontend only). Stored in localStorage, like auth-mock.ts.
  * Switched on by NEXT_PUBLIC_USE_MOCK_API (see src/lib/workspaces-api.ts).
  */
+import { recordAudit } from "@/lib/audit-store";
 import { ApiError } from "@/lib/api-client";
 import { findMockUserByEmail, findMockUserById, getCurrentUser } from "@/lib/auth-mock";
 import type { InviteInput, Invitation, MemberRow, StaffRole } from "@/types/manager";
@@ -122,7 +123,8 @@ export async function getMyWorkspaces(): Promise<Membership[]> {
   // Someone invited by email who has now signed up joins the business.
   let claimed = false;
   for (const m of db.members) {
-    if (!m.userId && m.invitedEmail === user.email) {
+    // Invitations that carry a link (/invite/<token>) are accepted on purpose, on that page.
+    if (!m.userId && !m.inviteToken && m.invitedEmail === user.email) {
       m.userId = user.id;
       m.invitedEmail = null;
       delete m.inviteToken;
@@ -159,6 +161,7 @@ export async function createWorkspace(input: CreateWorkspaceInput): Promise<Work
     roles: ["MANAGER"],
   });
   writeDb(db);
+  recordAudit(user.name, "BUSINESS_CREATED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
@@ -214,7 +217,7 @@ function findUserById(id: string) {
 /** POST /admin/workspaces  (super admin chooses the Manager by email) */
 export async function adminCreateWorkspace(input: AdminCreateWorkspaceInput): Promise<Workspace> {
   await wait();
-  await requireAdmin();
+  const admin = await requireAdmin();
   const db = readDb();
   checkSlug(db, input.slug);
   const email = input.managerEmail.trim().toLowerCase();
@@ -229,18 +232,20 @@ export async function adminCreateWorkspace(input: AdminCreateWorkspaceInput): Pr
     roles: ["MANAGER"],
   });
   writeDb(db);
+  recordAudit(admin.name, "BUSINESS_CREATED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
 /** PATCH /admin/workspaces/:id/status */
 export async function setWorkspaceStatus(id: string, status: WorkspaceStatus): Promise<Workspace> {
   await wait(400);
-  await requireAdmin();
+  const admin = await requireAdmin();
   const db = readDb();
   const workspace = db.workspaces.find((w) => w.id === id);
   if (!workspace) throw new ApiError("Business not found.", { status: 404 });
   workspace.status = status;
   writeDb(db);
+  recordAudit(admin.name, status === "SUSPENDED" ? "BUSINESS_PAUSED" : "BUSINESS_RESUMED", `${workspace.name} (/b/${workspace.slug})`);
   return workspace;
 }
 
