@@ -19,6 +19,8 @@ import {
   User,
   LogOut,
   Headset,
+  Sparkles,
+  File,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -75,6 +77,12 @@ const customerGroups = [
       { label: "My Tickets", href: "/customer/tickets", icon: Ticket },
       { label: "Create Ticket", href: "/customer/create-ticket", icon: PlusCircle },
       { label: "Knowledge Base", href: "/customer/knowledge-base", icon: BookOpen },
+      { label: "Live Chat Support", href: "/customer/live-chat", icon: Headset },
+      { label: "AI Support Assistant", href: "/customer/ai-assistant", icon: Sparkles },
+      { label: "Attachment Gallery", href: "/customer/attachments", icon: File },
+      { label: "Ticket Tracking", href: "/customer/ticket-tracking", icon: Clock3 },
+      { label: "Ticket Reopen", href: "/customer/reopen-ticket", icon: Workflow },
+      { label: "Support History", href: "/customer/support-history", icon: ChartNoAxesCombined },
     ],
   },
   {

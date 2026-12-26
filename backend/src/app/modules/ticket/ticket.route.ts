@@ -7,6 +7,7 @@ import {
   CreateFeedbackSchema,
   CreateMessageSchema,
   CreateTicketSchema,
+  ReopenTicketSchema,
   UpdateTicketStatusSchema,
 } from "./ticket.validation.js";
 
@@ -29,6 +30,13 @@ router.get(
   "/workspace/:workspaceId/:ticketId",
   auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
   TicketController.getTicket,
+);
+
+router.post(
+  "/workspace/:workspaceId/:ticketId/reopen",
+  auth(Role.CUSTOMER),
+  validedRequest(ReopenTicketSchema),
+  TicketController.reopenTicket,
 );
 
 router.patch(

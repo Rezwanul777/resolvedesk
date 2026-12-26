@@ -1,17 +1,36 @@
-import { request } from "@/lib/api-client";
-import { Attachment } from "@/types/attachment";
+import { ofetch } from "ofetch";
+
+import { API_BASE_URL, ApiError, request } from "@/lib/api-client";
 
 /**
- * Upload files before sending a message (real backend only; demo mode skips this).
- * ASSUMED: POST /uploads, multipart field "files", returns [{ id, name, size, type }].
- * The ticket or message request then carries `attachmentIds`. The backend must check size,
- * type and the owner again: the checks in the browser are only for a friendly error.
+ * The backend creates one short-lived upload intent per file, then accepts the
+ * exact bytes at its signed URL. It verifies the file type, size and signature.
  */
 export async function uploadFiles(workspaceId: string, files: File[] | undefined): Promise<string[]> {
   if (!files?.length) return [];
-  const form = new FormData();
-  form.append("workspaceId", workspaceId);
-  for (const file of files) form.append("files", file);
-  const saved = await request<Attachment[]>("/uploads", { method: "POST", body: form });
-  return saved.map((a) => a.id);
+  return Promise.all(files.map(async (file) => {
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const contentType =
+      extension === "pdf" ? "application/pdf" :
+      extension === "png" ? "image/png" :
+      extension === "jpg" || extension === "jpeg" ? "image/jpeg" :
+      null;
+    if (!contentType || file.type !== contentType) {
+      throw new ApiError(`${file.name}: only PNG, JPEG, and PDF files are supported.`);
+    }
+
+    const intent = await request<{ uploadId: string; uploadUrl: string }>("/uploads", {
+      method: "POST",
+      body: { workspaceId, fileName: file.name, contentType, bytes: file.size },
+    });
+    const baseUrl = API_BASE_URL.startsWith("http") ? API_BASE_URL : window.location.origin;
+    const uploadUrl = new URL(intent.uploadUrl, baseUrl).toString();
+    await ofetch(uploadUrl, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": contentType },
+      body: file,
+    });
+    return intent.uploadId;
+  }));
 }

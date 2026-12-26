@@ -23,6 +23,11 @@ export const UploadRoutes = router;
 
 const attachmentRouter = Router();
 attachmentRouter.get(
+  "/workspace/:workspaceId",
+  auth(Role.CUSTOMER),
+  AttachmentController.listWorkspace,
+);
+attachmentRouter.get(
   "/:attachmentId/download",
   auth(Role.CUSTOMER, Role.AGENT, Role.MANAGER, Role.WORKSPACE_ADMIN, Role.ADMIN),
   AttachmentController.download,

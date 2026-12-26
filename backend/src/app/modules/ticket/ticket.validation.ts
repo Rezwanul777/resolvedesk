@@ -15,6 +15,10 @@ export const UpdateTicketStatusSchema = z.object({
   status: z.enum(["OPEN", "IN_PROGRESS", "WAITING_FOR_CUSTOMER", "RESOLVED", "CLOSED"]),
 });
 
+export const ReopenTicketSchema = z.object({
+  reason: z.string().trim().min(1).max(5000),
+});
+
 export const CreateMessageSchema = z
   .object({
     body: z.string().trim().min(1).max(10000),

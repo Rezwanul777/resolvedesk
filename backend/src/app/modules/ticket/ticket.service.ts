@@ -144,6 +144,7 @@ const createTicket = async (user: RequestUser, input: CreateTicketInput) => {
         ticketId: ticket.id,
         action: "TICKET_CREATED",
         actorMemberId: member.id,
+        visibility: Visibility.PUBLIC,
         newValue: { status: TicketStatus.OPEN, priority: ticket.priority },
       },
     });
@@ -208,12 +209,17 @@ const getTicket = async (user: RequestUser, workspaceId: string, ticketId: strin
         where: user.role === Role.CUSTOMER ? { visibility: Visibility.PUBLIC } : undefined,
         orderBy: { createdAt: "asc" },
         include: {
+          author: { select: { user: { select: { name: true, role: true } } } },
           attachments: {
             select: { id: true, fileName: true, contentType: true, byteSize: true, createdAt: true },
           },
         },
       },
-      activities: { orderBy: { createdAt: "asc" } },
+      activities: {
+        where: user.role === Role.CUSTOMER ? { visibility: Visibility.PUBLIC } : undefined,
+        orderBy: { createdAt: "asc" },
+      },
+      feedback: true,
     },
   });
 
@@ -221,6 +227,76 @@ const getTicket = async (user: RequestUser, workspaceId: string, ticketId: strin
     throw new AppError(404, "TICKET_NOT_FOUND", "Ticket not found.");
   }
   return ticket;
+};
+
+const reopenTicket = async (
+  user: RequestUser,
+  workspaceId: string,
+  ticketId: string,
+  reason: string,
+) => {
+  if (user.role !== Role.CUSTOMER) {
+    throw new AppError(403, "REQUESTER_ONLY", "Only the ticket requester can reopen a ticket.");
+  }
+  const member = await resolveMember(workspaceId, user.userId);
+
+  return prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.findFirst({
+      where: { id: ticketId, workspaceId, requesterId: member.id },
+      select: { id: true, status: true, version: true },
+    });
+    if (!ticket) {
+      throw new AppError(404, "TICKET_NOT_FOUND", "Ticket not found.");
+    }
+    if (ticket.status !== TicketStatus.RESOLVED) {
+      throw new AppError(409, "TICKET_NOT_REOPENABLE", "Only resolved tickets can be reopened.");
+    }
+
+    const now = new Date();
+    const updated = await tx.ticket.updateMany({
+      where: {
+        id: ticket.id,
+        workspaceId,
+        requesterId: member.id,
+        status: TicketStatus.RESOLVED,
+        version: ticket.version,
+      },
+      data: {
+        status: TicketStatus.OPEN,
+        version: { increment: 1 },
+        lastActivityAt: now,
+        closedAt: null,
+      },
+    });
+    if (updated.count !== 1) {
+      throw new AppError(409, "TICKET_CHANGED", "The ticket changed. Refresh and try again.");
+    }
+
+    await tx.message.create({
+      data: {
+        workspaceId,
+        ticketId: ticket.id,
+        authorId: member.id,
+        body: reason,
+        visibility: Visibility.PUBLIC,
+        requestReopen: true,
+        clientMessageId: crypto.randomUUID(),
+      },
+    });
+    await tx.activity.create({
+      data: {
+        workspaceId,
+        ticketId: ticket.id,
+        actorMemberId: member.id,
+        action: "TICKET_REOPENED",
+        visibility: Visibility.PUBLIC,
+        oldValue: { status: TicketStatus.RESOLVED },
+        newValue: { status: TicketStatus.OPEN },
+      },
+    });
+
+    return { id: ticket.id, status: TicketStatus.OPEN };
+  });
 };
 
 const updateTicketStatus = async (
@@ -258,6 +334,7 @@ const updateTicketStatus = async (
         ticketId,
         action: "TICKET_STATUS_CHANGED",
         actorMemberId: member?.id,
+        visibility: Visibility.PUBLIC,
         oldValue: { status: existing.status },
         newValue: { status },
       },
@@ -270,5 +347,6 @@ export const TicketService = {
   createTicket,
   listTickets,
   getTicket,
+  reopenTicket,
   updateTicketStatus,
 };

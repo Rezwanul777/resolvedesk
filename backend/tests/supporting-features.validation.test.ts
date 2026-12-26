@@ -4,7 +4,11 @@ import {
   AttachmentUploadIdsSchema,
   CreateUploadIntentSchema,
 } from "../src/app/modules/attachments/attachment.validation.js";
-import { CreateFeedbackSchema, CreateMessageSchema } from "../src/app/modules/ticket/ticket.validation.js";
+import {
+  CreateFeedbackSchema,
+  CreateMessageSchema,
+  ReopenTicketSchema,
+} from "../src/app/modules/ticket/ticket.validation.js";
 import {
   CreateArticleSchema,
   CreateArticleVersionSchema,
@@ -103,4 +107,10 @@ test("feedback requires one to five stars and bounds optional comments", () => {
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 0 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 6 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 5, comment: "x".repeat(1001) }).success, false);
+});
+
+test("ticket reopen requests require a non-empty bounded reason", () => {
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "The issue is still happening." }).success, true);
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "  " }).success, false);
+  assert.equal(ReopenTicketSchema.safeParse({ reason: "x".repeat(5001) }).success, false);
 });

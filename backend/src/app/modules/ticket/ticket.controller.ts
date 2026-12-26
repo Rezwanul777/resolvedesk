@@ -66,6 +66,21 @@ const updateTicketStatus = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const reopenTicket = catchAsync(async (req: Request, res: Response) => {
+  const ticket = await TicketService.reopenTicket(
+    req.user!,
+    param(req, "workspaceId"),
+    param(req, "ticketId"),
+    req.body.reason,
+  );
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Ticket reopened successfully.",
+    data: ticket,
+  });
+});
+
 const createMessage = catchAsync(async (req: Request, res: Response) => {
   const message = await MessageService.createMessage(
     req.user!,
@@ -99,6 +114,7 @@ export const TicketController = {
   createTicket,
   listTickets,
   getTicket,
+  reopenTicket,
   updateTicketStatus,
   createMessage,
   createFeedback,

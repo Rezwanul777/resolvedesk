@@ -14,9 +14,8 @@ import type {
 
 /**
  * Business (workspace) routes, relative to /api/v1.
- *
- * ASSUMED CONTRACT. The backend does not have these routes yet. Edit the paths
- * and shapes in THIS file when it does; no screen needs to change.
+ * The membership endpoint is backed by the workspace-settings module.
+ * Keep any remaining contract adjustments isolated in this file.
  * See docs/backend-contract.md for the full description.
  *
  *   GET   /workspaces/mine                  -> { data: Membership[] }

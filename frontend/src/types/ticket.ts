@@ -70,11 +70,20 @@ export type TicketMessage = {
   attachments: Attachment[];
 };
 
+export type TicketActivity = {
+  id: string;
+  action: string;
+  createdAt: string;
+  oldValue: unknown;
+  newValue: unknown;
+};
+
 export type TicketDetail = TicketSummary & {
   /** Used by the next reply to detect a stale screen (the backend's version number). */
   version: number;
   messages: TicketMessage[];
   rating: TicketRating | null;
+  activities?: TicketActivity[];
 };
 
 export type Paged<T> = {

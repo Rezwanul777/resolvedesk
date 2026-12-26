@@ -21,6 +21,16 @@ const getManagedWorkspaces = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getMyWorkspaces = catchAsync(async (req: Request, res: Response) => {
+  const data = await WorkspaceSettingsService.getMyWorkspaces(req.user!);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Your workspaces retrieved successfully.",
+    data,
+  });
+});
+
 const getSettings = catchAsync(async (req: Request, res: Response) => {
   const data = await WorkspaceSettingsService.getSettings(req.user!, workspaceId(req));
   sendResponse(res, {
@@ -42,6 +52,7 @@ const updateSettings = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const WorkspaceSettingsController = {
+  getMyWorkspaces,
   getManagedWorkspaces,
   getSettings,
   updateSettings,

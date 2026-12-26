@@ -3,7 +3,7 @@
  * It follows the same rules the backend guide asks for: one ticket per submission key,
  * one message per clientMessageId, 409 on a closed ticket, and customers see only their own cases.
  */
-import type { Attachment } from "@/types/attachment";
+import type { Attachment, CustomerAttachment } from "@/types/attachment";
 import { ApiError } from "@/lib/api-client";
 import { getCurrentUser } from "@/lib/auth-mock";
 import { activeCategories, allCategories, readConfig } from "@/lib/manager-store";
@@ -325,6 +325,41 @@ export async function listTickets(
   };
 }
 
+export async function listCustomerAttachments(
+  workspaceId: string,
+  query: { page: number; limit: number },
+): Promise<Paged<CustomerAttachment>> {
+  await wait(300);
+  const user = await requireUser();
+  const db = readDb();
+  const tickets = db.tickets.filter(
+    (ticket) => ticket.workspaceId === workspaceId && ticket.requesterId === user.id,
+  );
+  const ticketById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const all = db.messages
+    .filter((message) => ticketById.has(message.ticketId))
+    .flatMap((message) => {
+      const ticket = ticketById.get(message.ticketId);
+      return (message.attachments ?? []).map((attachment): CustomerAttachment => ({
+        id: attachment.id,
+        fileName: attachment.name,
+        contentType: attachment.type,
+        byteSize: attachment.size,
+        createdAt: message.createdAt,
+        ticket: { id: ticket!.id, ref: ticket!.ref, subject: ticket!.subject },
+        download: null,
+      }));
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const total = all.length;
+  const totalPages = Math.max(1, Math.ceil(total / query.limit));
+  const page = Math.min(Math.max(query.page, 1), totalPages);
+  return {
+    data: all.slice((page - 1) * query.limit, page * query.limit),
+    meta: { page, limit: query.limit, total, totalPages },
+  };
+}
+
 /** GET /tickets/workspace/:workspaceId/:ticketId */
 export async function getTicket(workspaceId: string, ticketId: string): Promise<TicketDetail> {
   await wait(400);
@@ -335,7 +370,72 @@ export async function getTicket(workspaceId: string, ticketId: string): Promise<
     .filter((m) => m.ticketId === ticket.id && m.visibility !== "INTERNAL")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(toMessage);
-  return { ...toSummary(ticket), version: ticket.version, messages, rating: ticket.rating ?? null };
+  return {
+    ...toSummary(ticket),
+    version: ticket.version,
+    messages,
+    rating: ticket.rating ?? null,
+    activities: (db.activities ?? [])
+      .filter((activity) => activity.ticketId === ticket.id)
+      .map((activity) => ({
+        id: activity.id,
+        action: activity.text,
+        createdAt: activity.createdAt,
+        oldValue: null,
+        newValue: null,
+      })),
+  };
+}
+
+export async function reopenTicket(input: {
+  workspaceId: string;
+  ticketId: string;
+  reason: string;
+}): Promise<void> {
+  await wait(500);
+  const user = await requireUser();
+  const db = readDb();
+  const ticket = ownTicket(db, input.workspaceId, input.ticketId, user.id);
+  if (ticket.status !== "RESOLVED") {
+    throw new ApiError("Only resolved tickets can be reopened.", {
+      status: 409,
+      code: "TICKET_NOT_REOPENABLE",
+    });
+  }
+  const now = new Date().toISOString();
+  ticket.status = "OPEN";
+  ticket.lastActivityAt = now;
+  ticket.version += 1;
+  ticket.rating = null;
+  db.messages.push({
+    id: crypto.randomUUID(),
+    ticketId: ticket.id,
+    body: input.reason.trim(),
+    createdAt: now,
+    isInitial: false,
+    authorName: user.name,
+    isStaff: false,
+    authorUserId: user.id,
+    clientMessageId: crypto.randomUUID(),
+  });
+  db.activities ??= [];
+  db.activities.push({
+    id: crypto.randomUUID(),
+    ticketId: ticket.id,
+    text: "Ticket reopened by you",
+    createdAt: now,
+  });
+  writeDb(db);
+  notify({
+    workspaceId: ticket.workspaceId,
+    ticketId: ticket.id,
+    audience: "staff",
+    userIds: ticket.assigneeId ? [ticket.assigneeId] : teamUserIds(ticket.workspaceId, ticket.categoryId),
+    exceptUserId: user.id,
+    kind: "TICKET_REPLY",
+    title: "A customer reopened a ticket",
+    body: `${ticket.ref}: ${ticket.subject}`,
+  });
 }
 
 /** POST /tickets/workspace/:workspaceId/:ticketId/messages */

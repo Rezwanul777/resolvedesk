@@ -14,6 +14,7 @@ import config from "../../config/index.js";
 const UPLOAD_TTL_MS = 15 * 60 * 1000;
 const DOWNLOAD_TTL_MS = 5 * 60 * 1000;
 const MAX_CLEANUP_BATCH = 100;
+const MAX_LIST_LIMIT = 100;
 const MIME_TO_FORMAT = {
   "application/pdf": "pdf",
   "image/png": "png",
@@ -54,6 +55,26 @@ function resourceTypeFor(contentType: keyof typeof MIME_TO_FORMAT): AttachmentSt
 
 function cloudinaryResourceType(resourceType: AttachmentStorageType): "raw" | "image" {
   return resourceType === AttachmentStorageType.RAW ? "raw" : "image";
+}
+
+function downloadUrlFor(attachment: {
+  storagePublicId: string;
+  storageResourceType: AttachmentStorageType;
+  contentType: string;
+}) {
+  const format = MIME_TO_FORMAT[attachment.contentType as keyof typeof MIME_TO_FORMAT];
+  if (!format) {
+    throw new AppError(500, "ATTACHMENT_TYPE_INVALID", "Stored attachment metadata is invalid.");
+  }
+  const expiresAt = new Date(Date.now() + DOWNLOAD_TTL_MS);
+  return {
+    url: cloudinary.utils.private_download_url(attachment.storagePublicId, format, {
+      resource_type: cloudinaryResourceType(attachment.storageResourceType),
+      type: "authenticated",
+      expires_at: Math.floor(expiresAt.getTime() / 1000),
+    }),
+    expiresAt: expiresAt.toISOString(),
+  };
 }
 
 function hasExpectedSignature(buffer: Buffer, contentType: keyof typeof MIME_TO_FORMAT): boolean {
@@ -262,17 +283,102 @@ export async function getAttachmentDownload(user: RequestUser, attachmentId: str
   }
 
   assertStorageConfigured();
-  const expiresAt = new Date(Date.now() + DOWNLOAD_TTL_MS);
-  const url = cloudinary.utils.private_download_url(
-    attachment.storagePublicId,
-    MIME_TO_FORMAT[attachment.contentType as keyof typeof MIME_TO_FORMAT],
-    {
-      resource_type: cloudinaryResourceType(attachment.storageResourceType),
-      type: "authenticated",
-      expires_at: Math.floor(expiresAt.getTime() / 1000),
+  return downloadUrlFor(attachment);
+}
+
+export async function listCustomerAttachments(
+  user: RequestUser,
+  workspaceId: string,
+  input: { page?: unknown; limit?: unknown; search?: unknown; type?: unknown },
+) {
+  const member = await resolveWorkspaceMember(workspaceId, user.userId);
+  const parsedPage = Number(input.page);
+  const parsedLimit = Number(input.limit);
+  const search = typeof input.search === "string" ? input.search.trim() : "";
+  const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const limit =
+    Number.isInteger(parsedLimit) && parsedLimit > 0
+      ? Math.min(parsedLimit, MAX_LIST_LIMIT)
+      : 20;
+  const where: Prisma.AttachmentWhereInput = {
+    workspaceId,
+    uploadedAt: { not: null },
+    ...(input.type === "image"
+      ? { contentType: { startsWith: "image/" } }
+      : input.type === "pdf"
+        ? { contentType: "application/pdf" }
+        : {}),
+    message: {
+      is: {
+        visibility: "PUBLIC",
+        ticket: { is: { requesterId: member.id } },
+      },
     },
-  );
-  return { url, expiresAt: expiresAt.toISOString() };
+    ...(search
+      ? {
+          OR: [
+            { fileName: { contains: search, mode: "insensitive" } },
+            {
+              message: {
+                is: {
+                  ticket: {
+                    is: {
+                      OR: [
+                        { ref: { contains: search, mode: "insensitive" } },
+                        { subject: { contains: search, mode: "insensitive" } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const [attachments, total] = await Promise.all([
+    prisma.attachment.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        fileName: true,
+        contentType: true,
+        byteSize: true,
+        createdAt: true,
+        storagePublicId: true,
+        storageResourceType: true,
+        message: {
+          select: {
+            ticket: { select: { id: true, ref: true, subject: true } },
+          },
+        },
+      },
+    }),
+    prisma.attachment.count({ where }),
+  ]);
+
+  assertStorageConfigured();
+  return {
+    data: attachments.map((attachment) => {
+      if (!attachment.message) {
+        throw new AppError(500, "ATTACHMENT_MESSAGE_MISSING", "Stored attachment is not linked to a ticket message.");
+      }
+      return {
+        id: attachment.id,
+        fileName: attachment.fileName,
+        contentType: attachment.contentType,
+        byteSize: attachment.byteSize,
+        createdAt: attachment.createdAt,
+        ticket: attachment.message.ticket,
+        download: downloadUrlFor(attachment),
+      };
+    }),
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
 }
 
 export async function cleanupExpiredStagingAttachments(): Promise<number> {

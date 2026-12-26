@@ -5,6 +5,7 @@ import { sendResponse } from "../../utils/sendResponse.js";
 import {
   createUploadIntent,
   getAttachmentDownload,
+  listCustomerAttachments,
   uploadContent,
 } from "./attachment.service.js";
 
@@ -46,4 +47,15 @@ const download = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-export const AttachmentController = { createIntent, uploadFile, download };
+const listWorkspace = catchAsync(async (req: Request, res: Response) => {
+  const result = await listCustomerAttachments(req.user!, param(req, "workspaceId"), req.query);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    success: true,
+    message: "Attachments retrieved successfully.",
+    data: result.data,
+    meta: result.meta,
+  });
+});
+
+export const AttachmentController = { createIntent, uploadFile, download, listWorkspace };

@@ -26,6 +26,36 @@ const managedMembershipWhere: Prisma.MemberWhereInput = {
   },
 };
 
+async function getMyWorkspaces(user: RequestUser) {
+  const memberships = await prisma.member.findMany({
+    where: { userId: user.userId, active: true },
+    include: {
+      workspace: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          timeZone: true,
+          portalEnabled: true,
+          createdAt: true,
+        },
+      },
+      roles: { select: { role: true } },
+    },
+    orderBy: { workspace: { name: "asc" } },
+  });
+
+  return memberships.map(({ workspace, roles }) => ({
+    workspace: { ...workspace, status: "ACTIVE" as const },
+    roles: roles.flatMap(({ role }) => {
+      if (role === Role.WORKSPACE_ADMIN) return [Role.MANAGER];
+      return role === Role.CUSTOMER || role === Role.AGENT || role === Role.MANAGER
+        ? [role]
+        : [];
+    }),
+  }));
+}
+
 function workspaceAccessWhere(user: RequestUser, workspaceId?: string): Prisma.WorkspaceWhereInput {
   return {
     ...(workspaceId ? { id: workspaceId } : {}),
@@ -82,6 +112,7 @@ async function updateSettings(
 }
 
 export const WorkspaceSettingsService = {
+  getMyWorkspaces,
   getManagedWorkspaces,
   getSettings,
   updateSettings,
