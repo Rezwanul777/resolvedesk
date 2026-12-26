@@ -10,6 +10,7 @@ import { createApiRoutes } from "./app/modules/index.js";
 import { AppError } from "./app/utils/app-error.js";
 import { UserRoutes } from "./app/modules/user/user.route.js";
 import { AuthRoutes } from "./app/modules/auth/auth.route.js";
+import { WorkspaceRoutes } from "./app/modules/workspace/workspace.routes.js";
 import { AdminRoutes } from "./app/modules/admin/admin.route.js";
 
 interface AppDependencies {
@@ -49,6 +50,7 @@ export function createApp({ config, database }: AppDependencies) {
 
 
 
+  app.use("/api/v1", WorkspaceRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;

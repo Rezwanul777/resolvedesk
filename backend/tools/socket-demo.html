@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResolveDesk · Live test</title>
+<style>
+*{box-sizing:border-box}body{margin:32px auto;max-width:760px;padding:0 16px;background:#f1f6f8;color:#163246;font:16px/1.5 system-ui}section,form{background:white;padding:18px;border:1px solid #d7e2e7;border-radius:14px;margin:12px 0}h1{letter-spacing:-1px;margin:0}input,select,button{padding:11px;border-radius:8px;border:1px solid #bfcfd8;font:inherit;max-width:100%;margin:4px 0}button{background:#085e59;color:white;cursor:pointer}input{width:100%}article{border-left:3px solid #079481;padding:10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:#edf8f6}article.note{background:#fff4da;border-color:#b57700}small,output{color:#326071}#feed{max-height:40vh;overflow:auto}#typing{min-height:24px}
+</style>
+<small>RESOLVEDESK / LOCAL QA</small><h1>Live conversation</h1>
+<p>Use a test account in each tab. Messages are saved in the development database.</p>
+<form id="login" autocomplete="off">
+<input id="email" type="email" placeholder="Test email" required>
+<input id="password" type="password" placeholder="Password" required>
+<input id="workspace" placeholder="Workspace ID" required pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}">
+<input id="ticket" placeholder="Ticket ID" required pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}">
+<select id="view"><option value="customer">Customer</option><option value="staff">Agent or manager</option></select>
+<button>Sign in and subscribe</button></form>
+<section><output id="state">Offline</output> · <span id="status"></span>
+<button id="pause">Pause</button> <button id="resume">Reconnect</button> <button id="leave">Leave</button>
+<div id="feed"></div><small id="typing"></small></section>
+<form id="reply">
+<div id="templates" hidden><select id="saved" aria-label="Saved replies"><option value="">Insert saved reply</option></select>
+<button id="reload" type="button">Reload</button> <mark id="missing"></mark></div>
+<textarea id="body" style="width:100%;font:inherit" rows="4" placeholder="Write a test message" maxlength="5000" required></textarea>
+<select id="visibility"><option>PUBLIC</option><option hidden>INTERNAL</option></select>
+<button id="send" disabled>Send reply</button> <output id="error"></output></form>
+<script type="module">
+import {openTicket} from "/live.js";
+const api="API_ORIGIN", $=id=>document.getElementById(id);
+let live,token,url,timer,last=0,attempt;
+let templatesPath="";
+function missing(){
+ const matches=$("body").value.match(/{{[^{}]+}}/g)||[];
+ $("missing").textContent=matches.length?"Replace "+matches.join(", "):"";
+ return matches.length>0;
+}
+async function loadTemplates(){
+ const path=templatesPath, identity=token;
+ $("saved").length=1;
+ if(!path||!identity) return;
+ try{
+  const res=await fetch(api+path,{credentials:"omit",headers:{Authorization:"Bearer "+identity}});
+  if(!res.ok)throw Error("Saved replies unavailable");
+  const json=await res.json();
+  if(identity!==token||path!==templatesPath)return;
+  for(const item of json.data)$("saved").add(new Option(item.title,item.body));
+ }catch(e){$("error").textContent=e.message;}
+}
+$("reload").onclick=loadTemplates;
+$("saved").onchange=()=>{if($("saved").value){$("body").value=$("saved").value;$("saved").selectedIndex=0;missing();$("body").focus();}};
+function resetTemplates(){
+ templatesPath="";$("templates").hidden=true;$("body").value="";$("saved").length=1;missing();
+}
+function state(s){if(s==="Access unavailable")resetTemplates();$("state").textContent=s;$("send").disabled=s!=="Live";}
+async function post(path,data,auth){
+ const res=await fetch(api+path,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(data)});
+ const j=await res.json();if(!res.ok)throw Error(j.error?.code||"HTTP "+res.status);return j.data;
+}
+$("login").onsubmit=async e=>{
+ e.preventDefault();resetTemplates();live?.close();live=null;token=null;attempt=null;state("Connecting…");$("status").textContent="";
+ const workspaceId=$("workspace").value,ticketId=$("ticket").value,view=$("view").value;
+ const button=e.target.querySelector("button");button.disabled=true;
+ try{
+ token=(await post("/api/v1/auth/login",{email:$("email").value,password:$("password").value})).accessToken;
+ url="/api/v1/workspaces/"+workspaceId+"/tickets/"+ticketId+"/messages?view="+view;
+ $("visibility").selectedIndex=0;$("visibility").options[1].hidden=view==="customer";
+ if(view==="staff"){templatesPath="/api/v1/workspaces/"+workspaceId+"/saved-replies?limit=50";$("templates").hidden=false;void loadTemplates();}
+ live=openTicket({origin:api,workspaceId,ticketId,view,token:()=>token,onState:state,
+ onNotification:n=>$("status").textContent="New "+n.type,
+ onUpdate:u=>$("status").textContent=u.status+" · v"+u.version,
+ onTyping:d=>{clearTimeout(timer);$("typing").textContent=d.isTyping?d.name+" is typing…":"";timer=setTimeout(()=>$("typing").textContent="",4000);},
+ onMessages:rows=>{const feed=$("feed");feed.replaceChildren();for(const m of rows){
+ const a=document.createElement("article");if(m.visibility==="INTERNAL")a.className="note";
+ a.textContent=m.authorName+" · "+m.visibility+" · "+new Date(m.createdAt).toLocaleTimeString()+"\n"+m.body;feed.append(a);
+ }feed.scrollTop=feed.scrollHeight;}});
+ }catch(err){state(err.message);}finally{$("password").value="";button.disabled=false;}
+};
+$("body").oninput=()=>{missing();if(Date.now()-last>1400){last=Date.now();live?.typing($("visibility").value,true);}};
+$("reply").onsubmit=async e=>{
+ e.preventDefault();const body=$("body").value,visibility=$("visibility").value;
+ if(!live||$("send").disabled||missing())return;
+ if(!attempt||attempt.body!==body||attempt.visibility!==visibility) attempt={body,visibility,clientMessageId:crypto.randomUUID()};
+ $("send").disabled=true;live.typing(visibility,false);
+ try{await post(url,attempt,token);attempt=null;$("body").value="";$("error").textContent="";}
+ catch(err){$("error").textContent=err.message;}finally{$("send").disabled=$("state").textContent!=="Live";}
+};
+$("pause").onclick=()=>live?.pause();$("resume").onclick=()=>live?.reconnect();
+$("leave").onclick=()=>{resetTemplates();live?.close();live=null;token=null;state("Offline");};
+</script></html>

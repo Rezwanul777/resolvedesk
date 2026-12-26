@@ -1,3 +1,6 @@
+import {cleanupExpiredStagingAttachments} from "./app/modules/attachments/attachment.service.js";
+import { attachRealtime } from "./app/realtime/server.js";
+import authConfig from "./app/config/index.js";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
@@ -12,11 +15,21 @@ async function main(): Promise<void> {
   const config = loadEnv();
   const database = createDatabase(config.DATABASE_URL);
   const server = createServer(createApp({ config, database }));
+  const realtime = attachRealtime(server, prisma, config.APP_ORIGIN, authConfig.jwt_access_secret);
+  let cleanupRunning=false;
+  const cleanup=setInterval(async()=>{
+    if(cleanupRunning) return;
+    cleanupRunning=true;
+    try {await cleanupExpiredStagingAttachments();}
+    catch {logger.warn("attachment_cleanup_failed");}
+    finally {cleanupRunning=false;}
+  }, 5*60_000).unref();
   let shuttingDown = false;
 
   async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
+    clearInterval(cleanup);
     logger.info("shutdown_started", { signal });
 
     const deadline = setTimeout(() => {
@@ -25,9 +38,7 @@ async function main(): Promise<void> {
     }, 8_000).unref();
 
     try {
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-      });
+      await realtime.close();
       await Promise.all([database.close(), prisma.$disconnect(), closeRedis()]);
       clearTimeout(deadline);
       logger.info("shutdown_complete");
@@ -56,6 +67,7 @@ async function main(): Promise<void> {
     await once(server.listen(config.PORT, config.HOST), "listening");
     console.log(`Server is running on port ${config.PORT}.`);
   } catch (error) {
+    await realtime.close();
     await database.close();
     await Promise.all([prisma.$disconnect(), closeRedis()]);
     throw error;

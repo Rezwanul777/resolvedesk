@@ -1,1 +1,38 @@
-// Planned for a later migration: Article, ArticleVersion and SavedReply.
+model Article {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  workspaceId        String                  @db.Uuid
+  categoryId         String                  @db.Uuid
+  createdByMemberId  String                  @db.Uuid
+  publicationState   ArticlePublicationState @default(DRAFT)
+  publishedVersionId String?                 @db.Uuid
+  nextVersionNumber  Int                     @default(2)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @db.Timestamptz(3)
+  workspace          Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  category           Category                @relation("ArticleCategory", fields: [workspaceId, categoryId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdBy          Member                  @relation("ArticleCreator", fields: [workspaceId, createdByMemberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  versions           ArticleVersion[]        @relation("ArticleVersions")
+  publishedVersion   ArticleVersion?         @relation("PublishedArticleVersion", fields: [id, publishedVersionId], references: [articleId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([workspaceId, id])
+  @@unique([id, publishedVersionId])
+  @@index([workspaceId, categoryId, publicationState, updatedAt])
+}
+
+model ArticleVersion {
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @db.Uuid
+  articleId         String   @db.Uuid
+  versionNumber     Int
+  title             String   @db.VarChar(200)
+  body              String
+  createdByMemberId String   @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  article           Article  @relation("ArticleVersions", fields: [workspaceId, articleId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  createdBy         Member   @relation("ArticleVersionAuthor", fields: [workspaceId, createdByMemberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
+  publishedFor      Article? @relation("PublishedArticleVersion")
+
+  @@unique([articleId, versionNumber])
+  @@unique([articleId, id])
+  @@index([workspaceId, articleId, createdAt])
+}

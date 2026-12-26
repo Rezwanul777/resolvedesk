@@ -3,6 +3,7 @@ enum Role {
   AGENT
   MANAGER
   WORKSPACE_ADMIN
+  ADMIN
 }
 
 enum Priority {
@@ -28,4 +29,30 @@ enum Visibility {
 enum SLAKind {
   FIRST_REPLY
   RESOLUTION
+}
+
+enum ArticlePublicationState {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum NotificationType {
+  MENTION
+}
+
+enum AttachmentStorageType {
+  IMAGE
+  RAW
+}
+
+enum AuthProvider {
+  GOOGLE
+  CREDENTIALS
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  DELETED
 }
