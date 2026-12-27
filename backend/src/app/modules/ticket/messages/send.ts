@@ -81,7 +81,7 @@ export async function sendMessage(db: PrismaClient, userId: string, input: z.inf
     const notifications=[];
     for(const recipient of mentionMemberIds){
       const mention=await tx.mention.create({data:{workspaceId,messageId:message.id,memberId:recipient}});
-      notifications.push(await tx.notification.create({data:{workspaceId,memberId:recipient,mentionId:mention.id}}));
+      notifications.push(await tx.notification.create({data:{workspaceId,memberId:recipient,ticketId,mentionId:mention.id,dedupeKey:"mention:"+mention.id}}));
     }
     const changed = await tx.ticket.update({
       select: {version:true,status:true},

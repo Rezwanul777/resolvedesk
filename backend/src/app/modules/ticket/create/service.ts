@@ -90,7 +90,10 @@ export async function createTicket(db: PrismaClient, userId: string, input: Crea
         return { ...link, policyId: policy.id, kind, dueAt,
           warnAt: new Date(dueAt.getTime() - policy.warnBeforeMinutes * 60000) };
       }) });
-      const snapshot = { ...ticket, createdAt: ticket.createdAt.toISOString(),
+      const snapshot = { ...ticket,
+        slaTargets: targets.map(([kind, minutes]) => ({
+          kind, dueAt: new Date(ticket.createdAt.getTime() + minutes * 60000).toISOString(),
+        })), createdAt: ticket.createdAt.toISOString(),
         lastActivityAt: ticket.lastActivityAt.toISOString() };
       await tx.ticketSubmission.update({ where: { id: submission.id },
         data: { ticketId: ticket.id, responseSnapshot: snapshot } });

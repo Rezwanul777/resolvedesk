@@ -174,12 +174,14 @@ export function attachRealtime(http:HttpServer, db:PrismaClient, origin:string, 
     }
     if(e.kind==="notification"){
       // Only the trusted persistence service may publish a saved summary.
-      for(const c of clients) {
-        void scope(c,{...e,view:"staff"}).then(a=>{
+      const view = e.type==="STATUS_CHANGE" || e.type==="STAFF_REPLY" ? "customer" : "staff";
+      await Promise.all([...clients].map(async c=>{
+        if(e.recipientUserId && c.identity.userId!==e.recipientUserId) return;
+        await scope(c,{...e,view}).then(a=>{
           if(a.memberId===e.recipientMemberId) c.socket.emit("notification:created",{
             id:e.id,workspaceId:e.workspaceId,ticketId:e.ticketId,type:e.type,createdAt:e.createdAt});
         }).catch(()=>{});
-      }
+      }));
       return;
     }
     if(!rooms.has(room(e))) return;

@@ -1,4 +1,5 @@
 model Ticket {
+  notifications Notification[]
   id               String            @id @default(uuid()) @db.Uuid
   workspaceId      String            @db.Uuid
   ref              String

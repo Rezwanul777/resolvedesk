@@ -1,3 +1,4 @@
+import { slaRouter } from "./sla/routes.js";
 import { aiRouter } from "./ai/routes.js";
 import {feedbackRouter} from "./ticket/feedback.route.js";
 import {SavedReplyRoutes} from "./saved-reply/saved-reply.route.js";
@@ -17,6 +18,7 @@ import { createHealthRoutes } from "./health/health.routes.js";
 export function createApiRoutes(database: Database): Router {
   const router = Router();
   router.use(createHealthRoutes(database));
+  router.use("/workspaces/:workspaceId", slaRouter);
   router.use("/workspaces/:workspaceId", aiRouter);
   router.use("/workspaces/:workspaceId/uploads",UploadRoutes);
   router.use("/workspaces/:workspaceId/attachments",AttachmentRoutes);

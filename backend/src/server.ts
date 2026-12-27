@@ -1,3 +1,4 @@
+import { startOutbox } from "./app/modules/sla/outbox.js";
 import {cleanupExpiredStagingAttachments} from "./app/modules/attachments/attachment.service.js";
 import { attachRealtime } from "./app/realtime/server.js";
 import authConfig from "./app/config/index.js";
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
   const database = createDatabase(config.DATABASE_URL);
   const server = createServer(createApp({ config, database }));
   const realtime = attachRealtime(server, prisma, config.APP_ORIGIN, authConfig.jwt_access_secret);
+  const stopOutbox = startOutbox();
   let cleanupRunning=false;
   const cleanup=setInterval(async()=>{
     if(cleanupRunning) return;
@@ -30,6 +32,7 @@ async function main(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     clearInterval(cleanup);
+    stopOutbox();
     logger.info("shutdown_started", { signal });
 
     const deadline = setTimeout(() => {
