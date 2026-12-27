@@ -38,6 +38,13 @@ enum ArticlePublicationState {
 }
 
 enum NotificationType {
+  NEW_TICKET
+  ASSIGNMENT
+  CUSTOMER_REPLY
+  STAFF_REPLY
+  STATUS_CHANGE
+  SLA_WARNING
+  SLA_BREACH
   MENTION
 }
 

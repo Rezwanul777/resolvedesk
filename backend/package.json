@@ -16,7 +16,11 @@
     "db:check": "node --import tsx src/scripts/check-database.ts",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "dev:ai": "node --import tsx src/ai-worker.ts",
+    "dev:sla": "node --import tsx src/sla-worker.ts",
+    "start:sla": "node dist/sla-worker.js",
+    "test:sla": "node --import tsx --test tests/sla-alerts.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
@@ -41,7 +45,9 @@
     "nodemailer": "^10.6.7",
     "pg": "8.23.0",
     "redis": "^6.4.0",
-    "zod": "4.6.5"
+    "zod": "4.6.5",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@types/cors": "2.8.19",

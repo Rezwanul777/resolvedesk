@@ -14,6 +14,7 @@ model SLAPolicy {
 }
 
 model SLATarget {
+  jobs SLAJob[]
   id          String    @id @default(uuid()) @db.Uuid
   workspaceId String    @db.Uuid
   kind        SLAKind
@@ -38,4 +39,16 @@ model EscalationRecipient {
   member      Member   @relation("EscalationRecipientMember", fields: [workspaceId, memberId], references: [workspaceId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([workspaceId, memberId])
+}
+
+// A completed row is also the durable event record. fired=false means skipped.
+model SLAJob {
+  targetId String @db.Uuid
+  target SLATarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  stage String
+  runAt DateTime @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  fired Boolean @default(false)
+  @@id([targetId, stage])
+  @@index([finishedAt, runAt])
 }

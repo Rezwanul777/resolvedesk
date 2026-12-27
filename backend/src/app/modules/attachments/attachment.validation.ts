@@ -1,3 +1,4 @@
+import {formats,mimeForName,normalizeMime} from "./attachment.formats.js";
 import { z } from "zod";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -9,9 +10,13 @@ export const CreateUploadIntentSchema = z.object({
     (value) => !/[\\/\u0000-\u001f]/.test(value),
     "File name must not contain path separators or control characters.",
   ),
-  contentType: z.enum(["application/pdf", "image/png", "image/jpeg"]),
+  contentType: z.string().trim().max(160),
   bytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
-});
+}).transform(v => ({...v, contentType: normalizeMime(v.contentType,v.fileName)}))
+.refine(v => Object.hasOwn(formats,v.contentType) && mimeForName(v.fileName) === v.contentType,
+  "Choose a matching TXT, PDF, PNG, JPG, JPEG, WebP, DOC or DOCX file.");
+
+export type CreateUploadIntentInput = z.infer<typeof CreateUploadIntentSchema>;
 
 export const AttachmentUploadIdsSchema = z
   .array(z.uuid())
