@@ -14,6 +14,7 @@ import {
   CreateSavedReplySchema,
   UpdateSavedReplySchema,
 } from "../src/app/modules/saved-reply/saved-reply.validation.js";
+import { CreateWorkspaceSchema } from "../src/app/modules/workspace/workspace.validation.js";
 
 const uuid = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
 
@@ -25,9 +26,17 @@ test("upload intents enforce file type, name, and size boundaries", () => {
     bytes: 10 * 1024 * 1024,
   };
   assert.equal(CreateUploadIntentSchema.safeParse(valid).success, true);
+  assert.equal(
+    CreateUploadIntentSchema.safeParse({
+      ...valid,
+      fileName: "archive.zip",
+      contentType: "application/zip",
+    }).success,
+    true,
+  );
   assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, bytes: valid.bytes + 1 }).success, false);
   assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, fileName: "../invoice.pdf" }).success, false);
-  assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, contentType: "text/html" }).success, false);
+  assert.equal(CreateUploadIntentSchema.safeParse({ ...valid, contentType: "not-a-mime-type" }).success, false);
 });
 
 test("messages reject customer-visible mentions and duplicate or excessive attachments", () => {
@@ -80,4 +89,11 @@ test("feedback requires one to five stars and bounds optional comments", () => {
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 0 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 6 }).success, false);
   assert.equal(CreateFeedbackSchema.safeParse({ stars: 5, comment: "x".repeat(1001) }).success, false);
+});
+
+test("workspace creation requires a valid name, slug, and IANA time zone", () => {
+  const input = { name: "Support", slug: "support-team", timeZone: "Asia/Dhaka" };
+  assert.equal(CreateWorkspaceSchema.safeParse(input).success, true);
+  assert.equal(CreateWorkspaceSchema.safeParse({ ...input, slug: "Support Team" }).success, false);
+  assert.equal(CreateWorkspaceSchema.safeParse({ ...input, timeZone: "Not/AZone" }).success, false);
 });

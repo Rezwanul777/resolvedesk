@@ -9,9 +9,14 @@ export const CreateUploadIntentSchema = z.object({
     (value) => !/[\\/\u0000-\u001f]/.test(value),
     "File name must not contain path separators or control characters.",
   ),
-  contentType: z.enum(["application/pdf", "image/png", "image/jpeg"]),
+  contentType: z.string().trim().min(3).max(127).regex(
+    /^[\w!#$&^_.+-]+\/[\w!#$&^_.+-]+$/,
+    "Use a valid MIME type.",
+  ),
   bytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
 });
+
+export type CreateUploadIntentInput = z.infer<typeof CreateUploadIntentSchema>;
 
 export const AttachmentUploadIdsSchema = z
   .array(z.uuid())

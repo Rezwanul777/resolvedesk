@@ -2,11 +2,14 @@ import type { Request, Response } from "express";
 import httpStatus from "http-status";
 import { catchAsync } from "../../utils/catchAsync.js";
 import { sendResponse } from "../../utils/sendResponse.js";
+import { AppError } from "../../utils/app-error.js";
 import {
   createUploadIntent,
   getAttachmentDownload,
+  uploadFileDirectly,
   uploadContent,
 } from "./attachment.service.js";
+import { CreateUploadIntentSchema } from "./attachment.validation.js";
 
 function param(req: Request, name: string): string {
   const value = req.params[name];
@@ -15,12 +18,26 @@ function param(req: Request, name: string): string {
   return resolved;
 }
 
-const createIntent = catchAsync(async (req: Request, res: Response) => {
-  const result = await createUploadIntent(req.user!, req.body);
+const createUpload = catchAsync(async (req: Request, res: Response) => {
+  if (req.is("multipart/form-data") && !req.file) {
+    throw new AppError(400, "FILE_REQUIRED", "Select a file using the 'file' form-data field.");
+  }
+  const result = req.file
+    ? await uploadFileDirectly(
+        req.user!,
+        CreateUploadIntentSchema.parse({
+          workspaceId: req.body.workspaceId,
+          fileName: req.file.originalname,
+          contentType: req.file.mimetype || "application/octet-stream",
+          bytes: req.file.size,
+        }),
+        req.file.buffer,
+      )
+    : await createUploadIntent(req.user!, req.body);
   sendResponse(res, {
     statusCode: httpStatus.CREATED,
     success: true,
-    message: "Upload intent created successfully.",
+    message: req.file ? "File uploaded successfully." : "Upload intent created successfully.",
     data: result,
   });
 });
@@ -46,4 +63,4 @@ const download = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-export const AttachmentController = { createIntent, uploadFile, download };
+export const AttachmentController = { createUpload, uploadFile, download };

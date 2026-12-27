@@ -8,7 +8,7 @@ import { prisma } from "../../lib/prisma.js";
 import type { RequestUser } from "../../middleware/checkAuth.js";
 import { AppError } from "../../utils/app-error.js";
 import { resolveWorkspaceMember, STAFF_ROLES } from "../shared/workspace-access.js";
-import { MAX_ATTACHMENT_BYTES } from "./attachment.validation.js";
+import { MAX_ATTACHMENT_BYTES, type CreateUploadIntentInput } from "./attachment.validation.js";
 import config from "../../config/index.js";
 
 const UPLOAD_TTL_MS = 15 * 60 * 1000;
@@ -48,28 +48,36 @@ function verifySignature(uploadId: string, expiresAt: number, token: unknown): b
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-function resourceTypeFor(contentType: keyof typeof MIME_TO_FORMAT): AttachmentStorageType {
-  return contentType === "application/pdf" ? AttachmentStorageType.RAW : AttachmentStorageType.IMAGE;
+function resourceTypeFor(contentType: string): AttachmentStorageType {
+  return contentType === "image/png" || contentType === "image/jpeg"
+    ? AttachmentStorageType.IMAGE
+    : AttachmentStorageType.RAW;
 }
 
 function cloudinaryResourceType(resourceType: AttachmentStorageType): "raw" | "image" {
   return resourceType === AttachmentStorageType.RAW ? "raw" : "image";
 }
 
-function hasExpectedSignature(buffer: Buffer, contentType: keyof typeof MIME_TO_FORMAT): boolean {
+function hasExpectedSignature(buffer: Buffer, contentType: string): boolean {
   if (contentType === "application/pdf") return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
   if (contentType === "image/png") return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (contentType === "image/jpeg") return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  return true;
+}
+
+function rawFileExtension(fileName: string): string {
+  return /\.([a-zA-Z0-9]{1,16})$/.exec(fileName)?.[1]?.toLowerCase() ?? "bin";
 }
 
 function uploadToCloudinary(
   buffer: Buffer,
   publicId: string,
-  contentType: keyof typeof MIME_TO_FORMAT,
+  contentType: string,
   fileName: string,
 ): Promise<UploadApiResponse> {
-  const resourceType = cloudinaryResourceType(resourceTypeFor(contentType));
-  const rawPublicId = resourceType === "raw" ? `${publicId}.pdf` : publicId;
+  const storageType = resourceTypeFor(contentType);
+  const resourceType = cloudinaryResourceType(storageType);
+  const rawPublicId = resourceType === "raw" ? `${publicId}.${rawFileExtension(fileName)}` : publicId;
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
@@ -99,14 +107,16 @@ function uploadToCloudinary(
 
 export async function createUploadIntent(
   user: RequestUser,
-  input: { workspaceId: string; fileName: string; contentType: keyof typeof MIME_TO_FORMAT; bytes: number },
+  input: CreateUploadIntentInput,
 ) {
   assertStorageConfigured();
   const member = await resolveWorkspaceMember(input.workspaceId, user.userId);
   const expiresAt = new Date(Date.now() + UPLOAD_TTL_MS);
   const id = randomUUID();
   const resourceType = resourceTypeFor(input.contentType);
-  const publicId = `resolvedesk/staging/${input.workspaceId}/${id}${resourceType === AttachmentStorageType.RAW ? ".pdf" : ""}`;
+  const publicId = `resolvedesk/staging/${input.workspaceId}/${id}${
+    resourceType === AttachmentStorageType.RAW ? `.${rawFileExtension(input.fileName)}` : ""
+  }`;
 
   const attachment = await prisma.attachment.create({
     data: {
@@ -130,6 +140,23 @@ export async function createUploadIntent(
     uploadUrl: `/api/v1/uploads/${attachment.id}/content?expiresAt=${expiry}&token=${token}`,
     expiresAt: expiresAt.toISOString(),
   };
+}
+
+export async function uploadFileDirectly(
+  user: RequestUser,
+  input: CreateUploadIntentInput,
+  body: Buffer,
+) {
+  const intent = await createUploadIntent(user, input);
+  const expiresAt = Date.parse(intent.expiresAt);
+  await uploadContent({
+    uploadId: intent.uploadId,
+    expiresAt: String(expiresAt),
+    token: signatureFor(intent.uploadId, expiresAt),
+    contentType: input.contentType,
+    body,
+  });
+  return { uploadId: intent.uploadId, expiresAt: intent.expiresAt };
 }
 
 export async function uploadContent(input: UploadContentInput): Promise<void> {
@@ -156,11 +183,7 @@ export async function uploadContent(input: UploadContentInput): Promise<void> {
     throw new AppError(400, "UPLOAD_SIZE_MISMATCH", "The uploaded file size does not match the upload intent.");
   }
 
-  if (!Object.prototype.hasOwnProperty.call(MIME_TO_FORMAT, attachment.contentType)) {
-    throw new AppError(500, "ATTACHMENT_TYPE_INVALID", "Stored attachment metadata is invalid.");
-  }
-  const contentType = attachment.contentType as keyof typeof MIME_TO_FORMAT;
-  if (!hasExpectedSignature(input.body, contentType)) {
+  if (!hasExpectedSignature(input.body, attachment.contentType)) {
     throw new AppError(400, "INVALID_FILE_CONTENT", "The file content does not match the declared type.");
   }
 
@@ -183,8 +206,8 @@ export async function uploadContent(input: UploadContentInput): Promise<void> {
   try {
     const uploaded = await uploadToCloudinary(
       input.body,
-      `resolvedesk/staging/${attachment.workspaceId}/${attachment.id}`,
-      contentType,
+      attachment.storagePublicId.replace(/\.[a-zA-Z0-9]{1,16}$/, ""),
+      attachment.contentType,
       attachment.fileName,
     );
     if (
@@ -265,7 +288,7 @@ export async function getAttachmentDownload(user: RequestUser, attachmentId: str
   const expiresAt = new Date(Date.now() + DOWNLOAD_TTL_MS);
   const url = cloudinary.utils.private_download_url(
     attachment.storagePublicId,
-    MIME_TO_FORMAT[attachment.contentType as keyof typeof MIME_TO_FORMAT],
+    MIME_TO_FORMAT[attachment.contentType as keyof typeof MIME_TO_FORMAT] ?? rawFileExtension(attachment.fileName),
     {
       resource_type: cloudinaryResourceType(attachment.storageResourceType),
       type: "authenticated",

@@ -101,7 +101,8 @@ upload URL itself is used. Workspace-scoped list/create requests include
 
 | Route | Purpose |
 | --- | --- |
-| `POST /uploads` | Create a short-lived upload intent with `workspaceId`, `fileName`, `contentType`, and `bytes`. Returns `uploadId`, `uploadUrl`, and `expiresAt`. |
+| `POST /uploads` | Accept JSON upload-intent fields (`workspaceId`, `fileName`, `contentType`, `bytes`) or multipart form-data (`workspaceId` text and `file` selected file) for direct upload. |
+| `POST /uploads/file` | Alias for the direct Postman-friendly multipart upload. |
 | `PUT {uploadUrl}` | Upload the raw file body using the declared content type. The one-time URL is bound to the creating member and workspace. |
 | `GET /attachments/:id/download` | Return a five-minute signed URL after checking ticket/message access. Internal attachments are staff-only. |
 | `POST /tickets/workspace/:workspaceId/:ticketId/messages` | Create public or internal messages, optionally with attachment upload IDs and staff-only mentions. |
@@ -111,11 +112,12 @@ upload URL itself is used. Workspace-scoped list/create requests include
 | `POST /articles`, `POST /articles/:id/versions` | Create a draft article and immutable draft versions. |
 | `PUT /articles/:id/publication` | Publish a version or withdraw an article; manager-only. |
 | `POST /tickets/:id/feedback` | Let the requester rate a resolved/closed ticket once; workspace CSAT totals update transactionally. |
+| `POST /workspaces` | Create a workspace as an authenticated, email-verified user with `name`, `slug`, and `timeZone`; the creator is added as an active member with their current role. |
 
-Uploads are limited to five attachments per message, 10 MB per file, and PDF,
-PNG, or JPEG. The backend verifies the content signature, stores files as
-private authenticated Cloudinary assets, and periodically removes expired
-staging uploads.
+Uploads are limited to five attachments per message and 10 MB per file. Any
+valid MIME type is accepted; PDF, PNG, and JPEG content signatures are checked,
+and other file types are stored as private raw assets. Expired staging uploads
+are periodically removed.
 
 ## Prisma migrations
 
