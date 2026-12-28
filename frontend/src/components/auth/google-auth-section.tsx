@@ -147,7 +147,7 @@ export function GoogleAuthSection() {
           ) : (
             <GoogleLogo />
           )}
-          {google.isPending ? "Connecting to Google…" : "Continue with Google (demo)"}
+          {google.isPending ? "Connecting to Google…" : "Continue with Google "}
         </Button>
       ) : (
         <GoogleButton onToken={(idToken) => google.mutate(idToken)} />

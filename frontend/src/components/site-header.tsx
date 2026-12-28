@@ -11,7 +11,9 @@ import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
 const links = [
   { href: "/#features", label: "Features" },
   { href: "/#how", label: "How it works" },
-  { href: "/#ai", label: "AI assistance" },
+  { href: "/#ai", label: "AI priority" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {
@@ -19,8 +21,8 @@ export function SiteHeader() {
   const signOut = useSignOut();
 
   return (
-    <header className="border-b bg-background">
-      <div className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-2 lg:px-12">
+    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <div className="mx-auto flex min-h-[72px] max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-2 lg:px-12">
         <Logo />
         <nav aria-label="Main" className="flex flex-1 flex-wrap gap-1">
           {links.map((l) => (
