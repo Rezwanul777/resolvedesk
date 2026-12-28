@@ -1,207 +1,578 @@
-import Link from "next/link";
-
+"use client";
+import { useState, useEffect } from "react";
 import { Logo } from "@/components/logo";
-import { SiteHeader } from "@/components/site-header";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { chooseDemo, currentDemo, dashboardLabel } from "@/lib/dashboard-session";
+import { api } from "./dashboard/common";
+import {
+  LogOut,
+  ArrowUpRight,
+  ArrowRight,
+  ArrowDown,
+  Inbox,
+  Clock3,
+  Sparkles,
+  Check,
+  PanelLeft,
+  Search,
+  ChartNoAxesColumn,
+  BookOpen,
+  Settings2,
+  ShieldCheck,
+  Bell,
+  Users,
+  MessageSquare,
+  Plus,
+  CheckCheck,
+} from "lucide-react";
+import "./landing.css";
 
-const features = [
-  {
-    who: "Customers",
-    title: "Check progress yourself",
-    text: "Every request gets a reference. Follow it under My Tickets, reply in the same conversation, and rate the solution.",
-  },
-  {
-    who: "Agents",
-    title: "See who has the case",
-    text: "A shared inbox shows the owner, status, priority and the time left to reply. Public replies and private notes are clearly separate.",
-  },
-  {
-    who: "Managers",
-    title: "Step in before it is late",
-    text: "Warnings come before each deadline. Reassign a case, review priority changes and read the dashboard.",
-  },
+const roles = [
+  [
+    "Manager",
+    "Track deadlines, assign owners and review team performance.",
+    ChartNoAxesColumn,
+  ],
+  [
+    "Agent",
+    "Reply to tickets, compare duplicates and leave private notes.",
+    Inbox,
+  ],
+  [
+    "Customer",
+    "Report an issue, follow the conversation and rate the outcome.",
+    MessageSquare,
+  ],
+  ["Admin", "Inspect platform activity and manage access.", ShieldCheck],
+] as const;
+const tickets = [
+  [
+    "MR",
+    "Missing parcel",
+    "Delivery",
+    "Order #1042 shows delivered, but I haven’t received my parcel. Could you check?",
+    "Matching order number in RD-1037",
+    "Mira Rahman",
+  ],
+  [
+    "SK",
+    "Charged twice",
+    "Billing",
+    "My card shows two charges for order #1041. Can you check the second one?",
+    "Payment issue detected",
+    "Sam Karim",
+  ],
+  [
+    "AN",
+    "Reset my password",
+    "Accounts",
+    "The reset link expired. How do I get a new one?",
+    "Account access issue detected",
+    "Ari Noor",
+  ],
 ];
-
-const steps = [
-  { title: "Customer asks", text: "Maya reports a missing parcel and gets reference RD-1042." },
-  { title: "Routed to a team", text: "The category sends it to Delivery. A manager can assign or transfer it." },
-  { title: "Agent replies", text: "The agent reviews AI suggestions and sends an approved reply." },
-  { title: "Manager watches the clock", text: "An alert goes out if a deadline is close or missed." },
-  { title: "Resolved and rated", text: "The agent explains the outcome. Maya rates it or asks for more help." },
-];
-
-const ai = [
-  { title: "Classify", text: "Suggests a category and gives a short reason." },
-  { title: "Predict priority", text: "Flags outages versus routine questions. A manager confirms." },
-  { title: "Draft replies", text: "Writes an editable draft from your published articles." },
-  { title: "Find duplicates", text: "Shows earlier reports of the same issue from the same customer." },
-];
-
-export default function HomePage() {
+function Preview() {
+  const [active, set] = useState(0),
+    [initial, subject, category, message, reason, name] = tickets[active];
   return (
-    <>
-      <SiteHeader />
-
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="bg-secondary px-6 py-16 lg:px-12 lg:py-20">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-12">
-            <div className="flex min-w-75 flex-1 basis-120 flex-col gap-6">
-              <span className="self-start rounded-full bg-teal-100 px-3 py-1.5 text-[13px] font-semibold text-accent-foreground">
-                Customer support and helpdesk
-              </span>
-              <h1 className="text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-[56px]">
-                Every request gets an owner and a deadline.
-              </h1>
-              <p className="max-w-xl text-lg leading-relaxed text-slate-700">
-                ResolveDesk gives each customer request a tracking number, one agent, a shared
-                conversation and two deadlines. Customers see progress. Managers step in before
-                anything is late.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Button size="lg" asChild>
-                  <Link href="/sign-up">Get started</Link>
-                </Button>
-                <Button size="lg" variant="outline" asChild>
-                  <Link href="#how">See how it works</Link>
-                </Button>
+    <div className="stage">
+      <div className="preview">
+        <div className="bar">
+          <i />
+          <i />
+          <i />
+          <span>ResolveDesk / Inbox</span>
+          <Search size={14} />
+        </div>
+        <div className="window">
+          <div className="rail">
+            {[
+              PanelLeft,
+              Inbox,
+              Bell,
+              BookOpen,
+              ChartNoAxesColumn,
+              Settings2,
+            ].map((Icon, i) => (
+              <Icon size={17} key={i} />
+            ))}
+          </div>
+          <div className="pane">
+            <div className="split">
+              <strong>Team inbox</strong>
+              <small>3 open</small>
+            </div>
+            <div className="subjects">
+              {tickets.map(([a, b], i) => (
+                <button
+                  className={i === active ? "sel" : ""}
+                  key={a}
+                  onClick={() => set(i)}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+            <div key={initial} className="conversation">
+              <div className="split">
+                <small>
+                  RD-{1042 - active} · {category}
+                </small>
+                <small className="due">
+                  <Clock3 size={12} /> 14 min left
+                </small>
+              </div>
+              <h3>{subject}</h3>
+              <div className="sender">
+                <b>{initial}</b> {name} <small>Just now</small>
+              </div>
+              <p>{message}</p>
+              <div className="aiNote">
+                <Sparkles size={17} />{" "}
+                <div>
+                  <strong>Ticket assist</strong>
+                  <br />
+                  {reason}
+                </div>
               </div>
             </div>
-
-            <div className="flex min-w-75 flex-1 basis-100 justify-center">
-              <Card
-                className="w-full max-w-115 rounded-2xl p-6 shadow-xl shadow-slate-900/10"
-                aria-label="Example ticket"
-              >
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-heading text-xl font-bold">RD-1042</span>
-                    <span className="rounded-full bg-violet-100 px-3 py-1 text-[13px] font-semibold text-violet-700">
-                      In Progress
-                    </span>
-                  </div>
-                  <p className="text-base font-medium leading-snug">
-                    Order 5821 says delivered but not received
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    <div className="min-w-30 flex-1 rounded-lg bg-secondary p-3">
-                      <div className="text-xs text-muted-foreground">Owner</div>
-                      <div className="mt-0.5 font-semibold">Nadia R.</div>
-                    </div>
-                    <div className="min-w-30 flex-1 rounded-lg bg-secondary p-3">
-                      <div className="text-xs text-muted-foreground">Priority</div>
-                      <div className="mt-0.5 font-semibold">Medium</div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm">
-                      <span>First reply</span>
-                      <strong className="text-amber-700">Due soon</strong>
-                    </div>
-                    <div className="my-1.5 h-2 rounded-full bg-slate-200">
-                      <div className="h-2 w-[88%] rounded-full bg-amber-700" />
-                    </div>
-                    <div className="text-[13px] text-muted-foreground">28 minutes left</div>
-                  </div>
-                  <div className="rounded-lg border border-violet-200 bg-violet-50 p-3 text-[13.5px] leading-snug text-violet-900">
-                    <strong>AI suggestion (staff only):</strong> category Delivery. Possible
-                    duplicate: RD-1051.
-                  </div>
-                </div>
-              </Card>
-            </div>
           </div>
-        </section>
-
-        {/* Features */}
-        <section id="features" className="scroll-mt-4 px-6 pb-10 pt-20 lg:px-12">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="mb-2 text-3xl font-bold sm:text-4xl">
-              One case, three people kept in the loop
-            </h2>
-            <p className="mb-8 max-w-2xl text-[17px] leading-relaxed text-muted-foreground">
-              No more two agents each thinking the other has replied, and no more customers asking
-              twice.
-            </p>
-            <div className="grid gap-5 md:grid-cols-3">
-              {features.map((f) => (
-                <Card key={f.title} className="rounded-2xl shadow-none">
-                  <CardContent className="flex flex-col gap-2.5 p-6 pt-6">
-                    <span className="self-start rounded-full bg-teal-100 px-2.5 py-1 text-[12.5px] font-semibold text-accent-foreground">
-                      {f.who}
-                    </span>
-                    <h3 className="text-[21px] font-bold leading-snug">{f.title}</h3>
-                    <p className="text-[15px] leading-relaxed text-slate-700">{f.text}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* How it works */}
-        <section id="how" className="scroll-mt-4 px-6 py-10 lg:px-12">
-          <div className="mx-auto max-w-6xl rounded-3xl bg-navy p-8 sm:p-12">
-            <h2 className="mb-7 text-3xl font-bold text-white">How a ticket moves</h2>
-            <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-              {steps.map((s, i) => (
-                <li key={s.title} className="flex flex-col gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-teal-300 font-bold text-navy">
-                    {i + 1}
-                  </span>
-                  <strong className="text-[17px] text-white">{s.title}</strong>
-                  <span className="text-[14.5px] leading-relaxed text-slate-300">{s.text}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* AI */}
-        <section id="ai" className="scroll-mt-4 px-6 py-10 lg:px-12">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="mb-2 text-3xl font-bold">AI helps. People decide.</h2>
-            <p className="mb-6 max-w-2xl text-[17px] leading-relaxed text-muted-foreground">
-              Suggestions appear only for staff and never change a ticket on their own. An admin
-              can switch AI off.
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ai.map((a) => (
-                <div
-                  key={a.title}
-                  className="rounded-xl border border-violet-200 bg-violet-50 p-5 text-violet-900"
-                >
-                  <strong className="text-base">{a.title}</strong>
-                  <p className="mt-1.5 text-[14.5px] leading-relaxed">{a.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Call to action */}
-        <section className="px-6 pb-16 pt-10 lg:px-12">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 rounded-3xl border border-teal-200 bg-accent p-8 sm:p-11">
-            <div className="min-w-65 flex-1 basis-105">
-              <h2 className="mb-1.5 text-3xl font-bold">Set up your support desk today</h2>
-              <p className="text-base leading-relaxed text-slate-800">
-                Create an account, invite your team, and publish your first help article.
-              </p>
-            </div>
-            <Button size="lg" asChild>
-              <Link href="/sign-up">Get started</Link>
-            </Button>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t px-6 py-6 lg:px-12">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <Logo className="scale-90" />
-          <span>Copyright by Team ResolveDesk</span>
         </div>
+      </div>
+      <div className="floatTag">
+        <span>
+          <CheckCheck />
+        </span>
+        <div>
+          <b>Assigned to Nova</b>
+          <small>Support team</small>
+        </div>
+      </div>
+    </div>
+  );
+}
+const topics = [
+  [
+    "01",
+    "Shared inbox",
+    "One thread for every handoff.",
+    "See who owns the ticket, what the customer asked and which reply is still due. Add an internal note without sharing it with the customer.",
+    Inbox,
+    ["Open request", "Team assignment", "Public reply"],
+  ],
+  [
+    "02",
+    "AI ticket assist",
+    "Review a match before linking it.",
+    "Ask for a category on an Other ticket or check for duplicates. Accept, override or dismiss the suggestion. You decide what changes.",
+    Sparkles,
+    ["Category suggestion", "Duplicate check", "Human review"],
+  ],
+  [
+    "03",
+    "Service levels",
+    "Give each ticket two deadlines.",
+    "Configure first reply and resolution targets by priority. The team gets a warning before the deadline and an alert if it passes.",
+    Clock3,
+    ["First reply", "Resolution", "Escalation"],
+  ],
+  [
+    "04",
+    "Knowledge base",
+    "Turn a good answer into a guide.",
+    "Save reusable replies and write articles. Review a new version before publishing it for customers.",
+    BookOpen,
+    ["Draft", "Review", "Publish"],
+  ],
+  [
+    "05",
+    "Notifications",
+    "Know when it’s your turn.",
+    "Catch new assignments and follow up on time-sensitive requests. Mark notifications as read as you go.",
+    Bell,
+    ["Assigned", "Due soon", "Read"],
+  ],
+  [
+    "06",
+    "Reports",
+    "See where customers wait.",
+    "Review backlog, first reply time, resolution time and customer feedback together. Check which deadlines your team met.",
+    ChartNoAxesColumn,
+    ["Response time", "SLA compliance", "Satisfaction"],
+  ],
+  [
+    "07",
+    "Workspace controls",
+    "Give each team its own queue.",
+    "Invite colleagues, assign roles and route requests by category. Each workspace keeps its own members, teams and settings.",
+    Users,
+    ["Members", "Roles", "Routing"],
+  ],
+] as const;
+function Illustration({
+  index,
+  Icon,
+  tags,
+}: {
+  index: number;
+  Icon: typeof Inbox;
+  tags: readonly string[];
+}) {
+  const [picked, pick] = useState(0);
+  const [mins, time] = useState(20);
+  return (
+    <div className="diagram">
+      <Icon size={36} />
+      <div className="mini">
+        {index === 0 ? (
+          tickets.map(([initial, subject], i) => (
+            <button
+              key={initial}
+              onClick={() => pick(i)}
+              aria-pressed={picked === i}
+            >
+              {subject}
+              <span>{picked === i ? "Selected" : "RD-" + (1042 - i)}</span>
+            </button>
+          ))
+        ) : index === 1 ? (
+          <>
+            <div>Missing parcel #1042</div>
+            <div>
+              <Sparkles size={15} />
+              {picked === 1
+                ? "Delivery selected"
+                : picked === 2
+                  ? "Suggestion dismissed"
+                  : "Suggested · Delivery"}
+            </div>
+            <div>
+              {["Accept", "Dismiss"].map((s, i) => (
+                <button
+                  aria-pressed={picked === i + 1}
+                  key={s}
+                  onClick={() => pick(picked === i + 1 ? 0 : i + 1)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : index === 2 ? (
+          <>
+            <div>
+              First reply<span>30 min target</span>
+            </div>
+            <input
+              aria-label="Minutes elapsed"
+              type="range"
+              min="0"
+              max="40"
+              value={mins}
+              onChange={(e) => time(+e.target.value)}
+            />
+            <div>
+              <Clock3 size={17} />
+              {mins >= 30
+                ? "Escalated"
+                : mins >= 25
+                  ? "Warning sent"
+                  : "On track"}
+              <span>{mins} min elapsed</span>
+            </div>
+          </>
+        ) : index === 3 ? (
+          <>
+            <div>How to track your parcel</div>
+            {tags.map((tag, i) => (
+              <button
+                key={tag}
+                onClick={() => pick(i)}
+                aria-pressed={picked === i}
+              >
+                {tag}
+                <span>{picked === i ? "Current stage" : ""}</span>
+              </button>
+            ))}
+          </>
+        ) : index === 4 ? (
+          <>
+            <div>
+              Inbox<span>{2 - picked} unread</span>
+            </div>
+            {["Assigned to you", "Reply due soon"].map((s, i) => (
+              <button key={s} onClick={() => pick(Math.max(picked, i + 1))}>
+                {s}
+                <span>{picked > i ? "Read" : "Mark read"}</span>
+              </button>
+            ))}
+            <button onClick={() => pick(0)}>Reset example</button>
+          </>
+        ) : index === 5 ? (
+          <>
+            <div>
+              Sample report<span>{picked ? "Replies" : "Tickets"}</span>
+            </div>
+            <div className="bars" key={picked}>
+              {(picked
+                ? [40, 70, 60, 85, 50, 90, 68]
+                : [26, 40, 69, 51, 84, 45, 75]
+              ).map((h, i) => (
+                <i
+                  key={i}
+                  style={{ height: h + "%", animationDelay: i * 0.06 + "s" }}
+                />
+              ))}
+            </div>
+            <button onClick={() => pick(1 - picked)}>
+              Show {picked ? "tickets" : "replies"} <ArrowRight size={15} />
+            </button>
+          </>
+        ) : (
+          ["Delivery", "Billing", "Account"].map((team, i) => (
+            <button
+              aria-pressed={picked === i}
+              key={team}
+              onClick={() => pick(i)}
+            >
+              {team}
+              <span>{i === picked ? "Default queue" : "Set default"}</span>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [session, setSession] = useState<{
+    role: string;
+    demo: boolean;
+  } | null>(null);
+  useEffect(() => {
+    let generation = 0;
+    const sync = async () => {
+      const version = ++generation;
+      const demo = currentDemo();
+      if (demo) {
+        setSession({ role: demo, demo: true });
+        return;
+      }
+      try {
+        const user = await api("/auth/me");
+        const spaces = await api("/my-workspaces").catch(() => []);
+        if (version === generation)
+          setSession({ role: dashboardLabel(user, spaces), demo: false });
+      } catch {
+        if (version === generation) setSession(null);
+      }
+    };
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) void sync();
+    };
+    void sync();
+    window.addEventListener("pageshow", restore);
+    return () => {
+      generation++;
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
+  const [leaving, setLeaving] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  async function leave() {
+    if (!session || leaving) return;
+    setLeaving(true);
+    setLogoutError("");
+    try {
+      if (!session.demo) await api("/auth/logout", "POST", {});
+      chooseDemo(null);
+      setSession(null);
+      window.location.replace("/");
+    } catch {
+      setLogoutError("Could not sign out. Check your connection and try again.");
+      setLeaving(false);
+    }
+  }
+  const dashboard = session?.demo
+    ? "/dashboard?demo=" + session.role
+    : "/dashboard";
+  const label = session?.role ? session.role + " Dashboard" : "Dashboard";
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const obs = new IntersectionObserver((items) =>
+      items.forEach((i) => {
+        if (i.isIntersecting) i.target.classList.add("seen");
+      }),
+    );
+    document.querySelectorAll(".appear").forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+  return (
+    <main className="landing" id="top">
+      <header>
+        <div className="wrap split">
+          <Logo />
+          <nav>
+            <a href="#product">Features</a>
+            <a href="#ai">AI assist</a>
+            <a href="#workflow">How it works</a>
+            <a href="#questions">FAQ</a>
+          </nav>
+          <div className="actions">
+            {session ? (
+              <>
+                <a className="cta role-link" href={dashboard}>
+                  {session.demo && <small>Demo</small>}
+                  {label}
+                  <ArrowUpRight size={17} />
+                </a>
+                <button type="button" className="home-logout" disabled={leaving} onClick={leave}>
+                  <LogOut size={16} aria-hidden="true" />
+                  {leaving ? "Leaving…" : session.demo ? "Exit demo" : "Sign out"}
+                </button>
+              </>
+            ) : (
+              <>
+                <a href="/sign-in">Sign in</a>
+                <a className="cta" href="/sign-up">
+                  Get started <ArrowUpRight size={17} />
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+        {logoutError && <p role="alert" className="logout-error">{logoutError}</p>}
+      </header>
+      <section className="hero wrap">
+        <div className="copy">
+          <div className="kicker">
+            <i /> Support for every team
+          </div>
+          <h1>
+            Every ticket
+            <br />
+            has a <em>next step.</em>
+          </h1>
+          <p>
+            Bring conversations, deadlines and AI suggestions into one shared
+            inbox. Give customers a clear answer, even when the team changes.
+          </p>
+          <div className="actions">
+            <a href={session ? dashboard : "/sign-in"} className="cta">
+              {session ? label : "Sign in"} <ArrowRight size={17} />
+            </a>
+            <a href="#product" className="secondary">
+              Explore features <ArrowDown size={16} />
+            </a>
+          </div>
+        </div>
+        <Preview />
+      </section>
+      <section id="team">
+        <div className="wrap">
+          <div className="kicker">Team roles</div>
+          <h2>One request, four perspectives.</h2>
+          <div className="choices">
+            {roles.map(([role, copy, Icon]) => (
+              <article className="role" key={role}>
+                <div className="split">
+                  <Icon />
+                </div>
+                <h3>{role}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="wrap process appear" id="workflow">
+        <div className="kicker">How it works</div>
+        <h2>From request to resolution.</h2>
+        <div className="steps">
+          {["Report", "Assign", "Respond", "Resolve"].map((s, i) => (
+            <button
+              key={s}
+              aria-pressed={step === i}
+              onClick={() => setStep(i)}
+            >
+              0{i + 1} &nbsp; {s}
+            </button>
+          ))}
+        </div>
+        <div className="scene" key={step}>
+          <MessageSquare />{" "}
+          {
+            [
+              "Mira reports a missing parcel and gets ticket RD-1042.",
+              "The Delivery queue receives the ticket. Nova takes ownership.",
+              "Nova checks a possible duplicate and shares the courier update.",
+              "Mira confirms delivery and rates the support she received.",
+            ][step]
+          }
+        </div>
+      </section>
+      {topics.map(([no, label, title, copy, Icon, tags], i) => (
+        <section
+          className="wrap topic appear"
+          key={no}
+          id={i === 0 ? "product" : i === 1 ? "ai" : "feature" + no}
+        >
+          <div>
+            <div className="kicker">
+              {no} / {label}
+            </div>
+            <h2>{title}</h2>
+            <p>{copy}</p>
+          </div>
+          <Illustration index={i} Icon={Icon} tags={tags} />
+        </section>
+      ))}
+      <section className="wrap faq appear" id="questions">
+        <div className="kicker">Frequently asked questions</div>
+        <h2>Before you start</h2>
+        {[
+          [
+            "Can I try ResolveDesk without signing up?",
+            "Yes. Open Sign in and choose a sample workspace for your role.",
+          ],
+          [
+            "What can AI change?",
+            "AI suggests a category or possible duplicates. A staff member reviews the result before a change is applied.",
+          ],
+          [
+            "How do I open a real ticket?",
+            "Sign in with email or Google, join an enabled workspace and select New ticket.",
+          ],
+          [
+            "Who sees internal notes?",
+            "Only staff with access to the ticket can see internal notes. Customers see public messages.",
+          ],
+        ].map(([q, a]) => (
+          <details key={q}>
+            <summary>
+              {q}
+              <Plus size={18} />
+            </summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
+      <section className="closing">
+        <h2>
+          {session
+            ? "Ready to get back to work?"
+            : "Ready for your first ticket?"}
+        </h2>
+        <a href={session ? dashboard : "/sign-up"} className="cta">
+          {session ? "Open workspace" : "Create an account"}{" "}
+          <ArrowRight size={18} />
+        </a>
+      </section>
+      <footer className="wrap split">
+        <Logo />
+        <span>ResolveDesk · Dev-Force</span>
+        <a href="#top">Back to top ↑</a>
       </footer>
-    </>
+    </main>
   );
 }

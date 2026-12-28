@@ -11,6 +11,7 @@ import {
   signUp,
   verifyEmail,
 } from "@/lib/auth-api";
+import { chooseDemo } from "@/lib/dashboard-session";
 import type { User } from "@/types/auth";
 
 export const authKeys = {
@@ -33,8 +34,9 @@ export function useSignIn() {
   return useMutation({
     mutationFn: signIn,
     onSuccess: (user) => {
+      chooseDemo(null);
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push("/dashboard");
     },
   });
 }
@@ -50,8 +52,9 @@ export function useGoogleSignIn() {
   return useMutation({
     mutationFn: (idToken?: string) => googleSignIn(idToken),
     onSuccess: (user) => {
+      chooseDemo(null);
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push("/dashboard");
     },
   });
 }
@@ -69,8 +72,9 @@ export function useVerifyEmail() {
   return useMutation({
     mutationFn: verifyEmail,
     onSuccess: (user) => {
+      chooseDemo(null);
       queryClient.setQueryData(authKeys.me, user);
-      router.push("/");
+      router.push("/dashboard");
     },
   });
 }

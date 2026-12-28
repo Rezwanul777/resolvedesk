@@ -86,7 +86,7 @@ export function SignUpForm() {
   });
 
   useEffect(() => {
-    if (user) router.replace("/");
+    if (user) router.replace("/dashboard");
   }, [user, router]);
 
   function onSubmit({ name, email, password }: FormValues) {

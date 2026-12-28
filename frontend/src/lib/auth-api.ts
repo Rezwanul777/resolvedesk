@@ -7,7 +7,7 @@ import type { SignInInput, SignUpInput, User, VerifyEmailInput } from "@/types/a
  * to "true" to use the browser-only demo auth instead.
  */
 export const USE_MOCK_AUTH = process.env.NEXT_PUBLIC_USE_MOCK_AUTH === "true";
-export const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
+export const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API === "true";
 export const DEMO_CREDENTIALS = mock.DEMO_CREDENTIALS;
 export const DEMO_MANAGER_CREDENTIALS = mock.DEMO_MANAGER_CREDENTIALS;
 export const DEMO_ADMIN_CREDENTIALS = mock.DEMO_ADMIN_CREDENTIALS;

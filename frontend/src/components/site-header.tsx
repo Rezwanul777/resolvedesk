@@ -18,7 +18,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-b bg-background">
-      <div className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-2 lg:px-12">
+      <div className="mx-auto flex min-h-[72px] max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-2 lg:px-12">
         <Logo />
         <nav aria-label="Main" className="flex flex-1 flex-wrap gap-1">
           {links.map((l) => (
@@ -37,15 +37,6 @@ export function SiteHeader() {
             <div className="h-11 w-40 animate-pulse rounded-md bg-secondary" aria-label="Checking sign-in" />
           ) : user ? (
             <>
-              {user.role === "ADMIN" ? (
-                <Button variant="ghost" asChild>
-                  <Link href="/platform/businesses">Platform</Link>
-                </Button>
-              ) : (
-                <Button variant="ghost" asChild>
-                  <Link href="/businesses">My businesses</Link>
-                </Button>
-              )}
               <span className="flex items-center gap-2.5 pr-1 text-[15px] font-medium">
                 <span className="flex size-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-white">
                   {user.name

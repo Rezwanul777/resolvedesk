@@ -11,7 +11,7 @@ import { ofetch, FetchError, type FetchOptions } from "ofetch";
  */
 // Same-origin "/api/v1" in production (see next.config.ts rewrites),
 // or the full backend URL while developing.
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api/v1";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
 const api = ofetch.create({
   baseURL: API_BASE_URL,
